@@ -1,0 +1,889 @@
+{
+  "format": "policy-tree-growth-preview",
+  "version": 2,
+  "example": true,
+  "date": "2026-10-26",
+  "nodes": [
+    {
+      "id": "sleep",
+      "name": "睡前放下手机",
+      "rule": "上床后把手机放在够不到的地方，不再刷视频。",
+      "direction": "vitality",
+      "related": [],
+      "parent": null,
+      "days": 6,
+      "activatedAt": "2026-10-19 21:30",
+      "changes": [],
+      "confirmations": [
+        {
+          "day": "2026-10-19",
+          "at": "2026-10-19 21:30",
+          "activation": true,
+          "maintenanceAt": "2026-10-20T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-20",
+          "at": "2026-10-21T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-21",
+          "at": "2026-10-22T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-22",
+          "at": "2026-10-23T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-23",
+          "at": "2026-10-24T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-24",
+          "at": "2026-10-25T08:00:00+08:00"
+        }
+      ],
+      "reflections": [],
+      "confirmedMaintenanceDays": 6
+    },
+    {
+      "id": "retell",
+      "name": "复述一个观点",
+      "rule": "检查样例：阅读后先讲结论，再用自己的话解释理由。",
+      "direction": "ability",
+      "related": [],
+      "parent": "sleep",
+      "days": 4,
+      "activatedAt": "2026-10-21 20:10",
+      "changes": [
+        {
+          "id": "4c3ea85e-f6b7-4fed-9362-b258a0cd745c",
+          "at": "2026-10-26T04:00:00.000Z",
+          "before": "阅读后，用自己的话复述一个观点，先讲结论，再解释理由。",
+          "after": "检查样例：阅读后先讲结论，再用自己的话解释理由。",
+          "directionBefore": "ability",
+          "directionAfter": "ability",
+          "relatedBefore": [],
+          "relatedAfter": []
+        }
+      ],
+      "confirmations": [
+        {
+          "day": "2026-10-21",
+          "at": "2026-10-21 20:10",
+          "activation": true,
+          "maintenanceAt": "2026-10-22T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-22",
+          "at": "2026-10-23T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-23",
+          "at": "2026-10-24T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-24",
+          "at": "2026-10-25T08:00:00+08:00"
+        }
+      ],
+      "reflections": [
+        {
+          "id": "c9a5bf99-3634-4f40-b652-13ce83d045d5",
+          "at": "2026-10-26T04:00:00.000Z",
+          "note": "检查样例：保留这条复盘，跨日清空后仍须能看到。"
+        }
+      ],
+      "confirmedMaintenanceDays": 4
+    },
+    {
+      "id": "speak",
+      "name": "先说结论再展开",
+      "rule": "讨论问题时，先用一句话说清结论，再逐步补充依据。",
+      "direction": "presence",
+      "related": [
+        "ability"
+      ],
+      "parent": "retell",
+      "days": 2,
+      "activatedAt": "2026-10-23 09:10",
+      "changes": [],
+      "confirmations": [
+        {
+          "day": "2026-10-23",
+          "at": "2026-10-23 09:10",
+          "activation": true,
+          "maintenanceAt": "2026-10-24T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-24",
+          "at": "2026-10-25T08:00:00+08:00"
+        }
+      ],
+      "reflections": [],
+      "confirmedMaintenanceDays": 2
+    },
+    {
+      "id": "move",
+      "name": "规律活动",
+      "rule": "工作间隙离开座位，走动并舒展身体。",
+      "direction": "vitality",
+      "related": [
+        "presence"
+      ],
+      "parent": null,
+      "days": 5,
+      "activatedAt": "2026-10-20 10:00",
+      "changes": [],
+      "confirmations": [
+        {
+          "day": "2026-10-20",
+          "at": "2026-10-20 10:00",
+          "activation": true,
+          "maintenanceAt": "2026-10-21T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-21",
+          "at": "2026-10-22T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-22",
+          "at": "2026-10-23T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-23",
+          "at": "2026-10-24T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-24",
+          "at": "2026-10-25T08:00:00+08:00"
+        }
+      ],
+      "reflections": [],
+      "confirmedMaintenanceDays": 5
+    }
+  ],
+  "archived": [
+    {
+      "id": "old-retell",
+      "name": "复述一个观点",
+      "rule": "读完一段内容，合上笔记，试着把重点讲给自己听。",
+      "direction": "ability",
+      "related": [],
+      "parent": null,
+      "days": 5,
+      "activatedAt": "2026-10-15 20:00",
+      "endedAt": "2026-10-20",
+      "reason": "维护中断，本轮结束",
+      "archived": true,
+      "changes": [],
+      "recordedAt": "2026-10-20T09:00:00+08:00",
+      "confirmations": [
+        {
+          "day": "2026-10-15",
+          "at": "2026-10-15 20:00",
+          "activation": true,
+          "maintenanceAt": "2026-10-16T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-16",
+          "at": "2026-10-17T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-17",
+          "at": "2026-10-18T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-18",
+          "at": "2026-10-19T08:00:00+08:00"
+        },
+        {
+          "day": "2026-10-19",
+          "at": "2026-10-20T08:00:00+08:00"
+        }
+      ],
+      "reflections": [],
+      "lastConfirmedDate": "2026-10-19",
+      "confirmedMaintenanceDays": 5
+    }
+  ],
+  "observations": [
+    {
+      "id": "181b0c61-8f95-4e93-8412-b2cd0407ed91",
+      "direction": "ability",
+      "date": "2026-10-26",
+      "content": "检查样例：本次解释更清楚，记录与这轮国策的可能关联。",
+      "comparison": "",
+      "links": [
+        {
+          "id": "retell",
+          "name": "复述一个观点",
+          "rule": "检查样例：阅读后先讲结论，再用自己的话解释理由。",
+          "direction": "ability",
+          "related": [],
+          "parent": "sleep",
+          "days": 4,
+          "activatedAt": "2026-10-21 20:10",
+          "changes": [
+            {
+              "id": "4c3ea85e-f6b7-4fed-9362-b258a0cd745c",
+              "at": "2026-10-26T04:00:00.000Z",
+              "before": "阅读后，用自己的话复述一个观点，先讲结论，再解释理由。",
+              "after": "检查样例：阅读后先讲结论，再用自己的话解释理由。",
+              "directionBefore": "ability",
+              "directionAfter": "ability",
+              "relatedBefore": [],
+              "relatedAfter": []
+            }
+          ],
+          "confirmations": [
+            {
+              "day": "2026-10-21",
+              "at": "2026-10-21 20:10",
+              "activation": true,
+              "maintenanceAt": "2026-10-22T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-22",
+              "at": "2026-10-23T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-23",
+              "at": "2026-10-24T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-24",
+              "at": "2026-10-25T08:00:00+08:00"
+            }
+          ],
+          "reflections": [
+            {
+              "id": "c9a5bf99-3634-4f40-b652-13ce83d045d5",
+              "at": "2026-10-26T04:00:00.000Z",
+              "note": "检查样例：保留这条复盘，跨日清空后仍须能看到。"
+            }
+          ],
+          "confirmedMaintenanceDays": 4
+        }
+      ],
+      "thread": "181b0c61-8f95-4e93-8412-b2cd0407ed91",
+      "recordedAt": "2026-10-26T04:00:00.000Z"
+    },
+    {
+      "id": "a-new",
+      "direction": "ability",
+      "date": "2026-10-26",
+      "content": "今天独立讲清了排查思路，还回答了两个追问。\n\n讲到一半被打断后，我也能接着自己的思路继续说下去。",
+      "comparison": "上次解释原因时，需要同事补充。",
+      "links": [
+        {
+          "id": "retell",
+          "name": "复述一个观点",
+          "rule": "阅读后，用自己的话复述一个观点，先讲结论，再解释理由。",
+          "direction": "ability",
+          "related": [],
+          "parent": "sleep",
+          "days": 4,
+          "activatedAt": "2026-10-21 20:10",
+          "changes": [],
+          "confirmations": [
+            {
+              "day": "2026-10-21",
+              "at": "2026-10-21 20:10",
+              "activation": true,
+              "maintenanceAt": "2026-10-22T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-22",
+              "at": "2026-10-23T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-23",
+              "at": "2026-10-24T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-24",
+              "at": "2026-10-25T08:00:00+08:00"
+            }
+          ],
+          "reflections": [],
+          "confirmedMaintenanceDays": 4
+        }
+      ],
+      "thread": "ability-story",
+      "previousId": "a-old"
+    },
+    {
+      "id": "a-old",
+      "direction": "ability",
+      "date": "2026-10-19",
+      "content": "第一次独立定位了同类问题，但解释原因时还需要看笔记。",
+      "comparison": "",
+      "links": [
+        {
+          "id": "old-retell",
+          "name": "复述一个观点",
+          "rule": "读完一段内容，合上笔记，试着把重点讲给自己听。",
+          "direction": "ability",
+          "related": [],
+          "parent": null,
+          "days": 5,
+          "activatedAt": "2026-10-15 20:00",
+          "endedAt": "2026-10-20",
+          "reason": "维护中断，本轮结束",
+          "archived": true,
+          "changes": [],
+          "recordedAt": "2026-10-20T09:00:00+08:00",
+          "confirmations": [
+            {
+              "day": "2026-10-15",
+              "at": "2026-10-15 20:00",
+              "activation": true,
+              "maintenanceAt": "2026-10-16T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-16",
+              "at": "2026-10-17T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-17",
+              "at": "2026-10-18T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-18",
+              "at": "2026-10-19T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-19",
+              "at": "2026-10-20T08:00:00+08:00"
+            }
+          ],
+          "reflections": [],
+          "lastConfirmedDate": "2026-10-19",
+          "confirmedMaintenanceDays": 5
+        }
+      ],
+      "thread": "ability-story"
+    },
+    {
+      "id": "v-new",
+      "direction": "vitality",
+      "date": "2026-10-25",
+      "content": "今天走完平常的上坡路，到顶后还能自然地说完整句话。",
+      "comparison": "之前到这里会想先停下来，缓一会儿再说话。",
+      "links": [
+        {
+          "id": "move",
+          "name": "规律活动",
+          "rule": "工作间隙离开座位，走动并舒展身体。",
+          "direction": "vitality",
+          "related": [
+            "presence"
+          ],
+          "parent": null,
+          "days": 5,
+          "activatedAt": "2026-10-20 10:00",
+          "changes": [],
+          "confirmations": [
+            {
+              "day": "2026-10-20",
+              "at": "2026-10-20 10:00",
+              "activation": true,
+              "maintenanceAt": "2026-10-21T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-21",
+              "at": "2026-10-22T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-22",
+              "at": "2026-10-23T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-23",
+              "at": "2026-10-24T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-24",
+              "at": "2026-10-25T08:00:00+08:00"
+            }
+          ],
+          "reflections": [],
+          "confirmedMaintenanceDays": 5
+        }
+      ],
+      "thread": "vitality-story"
+    },
+    {
+      "id": "v-old",
+      "direction": "vitality",
+      "date": "2026-10-18",
+      "content": "下午还是有些疲惫，暂时没有观察到明显变化。先把当时的感受记下来。",
+      "comparison": "",
+      "links": [],
+      "thread": "vitality-first"
+    },
+    {
+      "id": "p-new",
+      "direction": "presence",
+      "date": "2026-10-24",
+      "content": "今天在小组讨论里主动表达了不同意见。说完后没有急着补很多解释，对话也顺利继续了。",
+      "comparison": "之前常常等到话题结束，才想到自己其实有话想说。",
+      "links": [
+        {
+          "id": "speak",
+          "name": "先说结论再展开",
+          "rule": "讨论问题时，先用一句话说清结论，再逐步补充依据。",
+          "direction": "presence",
+          "related": [
+            "ability"
+          ],
+          "parent": "retell",
+          "days": 2,
+          "activatedAt": "2026-10-23 09:10",
+          "changes": [],
+          "confirmations": [
+            {
+              "day": "2026-10-23",
+              "at": "2026-10-23 09:10",
+              "activation": true,
+              "maintenanceAt": "2026-10-24T08:00:00+08:00"
+            },
+            {
+              "day": "2026-10-24",
+              "at": "2026-10-25T08:00:00+08:00"
+            }
+          ],
+          "reflections": [],
+          "confirmedMaintenanceDays": 2
+        }
+      ],
+      "thread": "presence-story"
+    },
+    {
+      "id": "p-old",
+      "direction": "presence",
+      "date": "2026-10-17",
+      "content": "和不熟悉的人交谈时，还是容易一紧张就说得很快。",
+      "comparison": "",
+      "links": [],
+      "thread": "presence-first"
+    }
+  ],
+  "seats": [
+    {
+      "id": "seat-desk",
+      "name": "书桌",
+      "rule": "坐到书桌前，只做预先决定的工作。",
+      "task": "检查样例：预约链独立记录。",
+      "main": {
+        "count": 12,
+        "generation": 1
+      },
+      "aux": {
+        "count": 3,
+        "generation": 1
+      },
+      "cases": [],
+      "records": [
+        {
+          "id": "d345545f-d7dc-49f2-bfad-9071a7adbe6e",
+          "at": "2026-10-26T04:00:00.000Z",
+          "type": "reservation_success",
+          "chain": "aux",
+          "generation": 1,
+          "task": "检查样例：预约链独立记录。",
+          "note": "预约链 3"
+        },
+        {
+          "id": "seat-desk-example-main-12",
+          "at": "2026-10-25T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 12"
+        },
+        {
+          "id": "seat-desk-example-main-11",
+          "at": "2026-10-24T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 11"
+        },
+        {
+          "id": "seat-desk-example-main-10",
+          "at": "2026-10-23T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 10"
+        },
+        {
+          "id": "seat-desk-example-main-9",
+          "at": "2026-10-22T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 9"
+        },
+        {
+          "id": "seat-desk-example-main-8",
+          "at": "2026-10-21T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 8"
+        },
+        {
+          "id": "seat-desk-example-main-7",
+          "at": "2026-10-20T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 7"
+        },
+        {
+          "id": "seat-desk-example-main-6",
+          "at": "2026-10-19T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 6"
+        },
+        {
+          "id": "seat-desk-example-main-5",
+          "at": "2026-10-18T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 5"
+        },
+        {
+          "id": "seat-desk-example-main-4",
+          "at": "2026-10-17T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 4"
+        },
+        {
+          "id": "seat-desk-example-main-3",
+          "at": "2026-10-16T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 3"
+        },
+        {
+          "id": "seat-desk-example-main-2",
+          "at": "2026-10-15T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 2"
+        },
+        {
+          "id": "seat-desk-example-main-1",
+          "at": "2026-10-14T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 1"
+        },
+        {
+          "id": "seat-desk-example-aux-2",
+          "at": "2026-10-25T09:00:00+08:00",
+          "type": "reservation_success",
+          "chain": "aux",
+          "generation": 1,
+          "task": "",
+          "note": "预约链 2"
+        },
+        {
+          "id": "seat-desk-example-aux-1",
+          "at": "2026-10-24T09:00:00+08:00",
+          "type": "reservation_success",
+          "chain": "aux",
+          "generation": 1,
+          "task": "",
+          "note": "预约链 1"
+        }
+      ]
+    },
+    {
+      "id": "seat-reading",
+      "name": "阅读角",
+      "rule": "坐到阅读角后，只阅读纸质书。",
+      "task": "",
+      "main": {
+        "count": 4,
+        "generation": 1
+      },
+      "aux": {
+        "count": 0,
+        "generation": 1
+      },
+      "cases": [],
+      "records": [
+        {
+          "id": "seat-reading-example-main-4",
+          "at": "2026-10-25T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 4"
+        },
+        {
+          "id": "seat-reading-example-main-3",
+          "at": "2026-10-24T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 3"
+        },
+        {
+          "id": "seat-reading-example-main-2",
+          "at": "2026-10-23T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 2"
+        },
+        {
+          "id": "seat-reading-example-main-1",
+          "at": "2026-10-22T09:00:00+08:00",
+          "type": "completed",
+          "chain": "main",
+          "generation": 1,
+          "task": "",
+          "note": "主链 1"
+        }
+      ]
+    },
+    {
+      "id": "seat-yoga",
+      "name": "瑜伽垫",
+      "rule": "铺开瑜伽垫后，只练习瑜伽。",
+      "task": "",
+      "main": {
+        "count": 0,
+        "generation": 1
+      },
+      "aux": {
+        "count": 0,
+        "generation": 1
+      },
+      "cases": [],
+      "records": []
+    }
+  ],
+  "treeHistory": [
+    {
+      "id": "example-activation-sleep",
+      "type": "activated",
+      "at": "2026-10-19 21:30",
+      "day": "2026-10-19",
+      "policyId": "sleep",
+      "policyName": "睡前放下手机",
+      "snapshot": {
+        "id": "sleep",
+        "name": "睡前放下手机",
+        "rule": "上床后把手机放在够不到的地方，不再刷视频。",
+        "direction": "vitality",
+        "related": [],
+        "parent": null,
+        "days": 1,
+        "activatedAt": "2026-10-19 21:30",
+        "changes": [],
+        "confirmations": [
+          {
+            "day": "2026-10-19",
+            "at": "2026-10-19 21:30",
+            "activation": true
+          }
+        ],
+        "reflections": [],
+        "confirmedMaintenanceDays": 1
+      }
+    },
+    {
+      "id": "example-activation-retell",
+      "type": "activated",
+      "at": "2026-10-21 20:10",
+      "day": "2026-10-21",
+      "policyId": "retell",
+      "policyName": "复述一个观点",
+      "snapshot": {
+        "id": "retell",
+        "name": "复述一个观点",
+        "rule": "阅读后，用自己的话复述一个观点，先讲结论，再解释理由。",
+        "direction": "ability",
+        "related": [],
+        "parent": "sleep",
+        "days": 1,
+        "activatedAt": "2026-10-21 20:10",
+        "changes": [],
+        "confirmations": [
+          {
+            "day": "2026-10-21",
+            "at": "2026-10-21 20:10",
+            "activation": true
+          }
+        ],
+        "reflections": [],
+        "confirmedMaintenanceDays": 1
+      }
+    },
+    {
+      "id": "example-activation-speak",
+      "type": "activated",
+      "at": "2026-10-23 09:10",
+      "day": "2026-10-23",
+      "policyId": "speak",
+      "policyName": "先说结论再展开",
+      "snapshot": {
+        "id": "speak",
+        "name": "先说结论再展开",
+        "rule": "讨论问题时，先用一句话说清结论，再逐步补充依据。",
+        "direction": "presence",
+        "related": [
+          "ability"
+        ],
+        "parent": "retell",
+        "days": 1,
+        "activatedAt": "2026-10-23 09:10",
+        "changes": [],
+        "confirmations": [
+          {
+            "day": "2026-10-23",
+            "at": "2026-10-23 09:10",
+            "activation": true
+          }
+        ],
+        "reflections": [],
+        "confirmedMaintenanceDays": 1
+      }
+    },
+    {
+      "id": "example-activation-move",
+      "type": "activated",
+      "at": "2026-10-20 10:00",
+      "day": "2026-10-20",
+      "policyId": "move",
+      "policyName": "规律活动",
+      "snapshot": {
+        "id": "move",
+        "name": "规律活动",
+        "rule": "工作间隙离开座位，走动并舒展身体。",
+        "direction": "vitality",
+        "related": [
+          "presence"
+        ],
+        "parent": null,
+        "days": 1,
+        "activatedAt": "2026-10-20 10:00",
+        "changes": [],
+        "confirmations": [
+          {
+            "day": "2026-10-20",
+            "at": "2026-10-20 10:00",
+            "activation": true
+          }
+        ],
+        "reflections": [],
+        "confirmedMaintenanceDays": 1
+      }
+    },
+    {
+      "id": "4c3ea85e-f6b7-4fed-9362-b258a0cd745c",
+      "type": "edited",
+      "at": "2026-10-26T04:00:00.000Z",
+      "day": "2026-10-26",
+      "policyId": "retell",
+      "policyName": "复述一个观点",
+      "before": "阅读后，用自己的话复述一个观点，先讲结论，再解释理由。",
+      "after": "检查样例：阅读后先讲结论，再用自己的话解释理由。",
+      "directionBefore": "ability",
+      "directionAfter": "ability",
+      "relatedBefore": [],
+      "relatedAfter": [],
+      "note": ""
+    },
+    {
+      "id": "afe44c02-5676-42de-a2a8-bd378b08293b",
+      "type": "reflection",
+      "at": "2026-10-26T04:00:00.000Z",
+      "day": "2026-10-26",
+      "policyId": "retell",
+      "policyName": "复述一个观点",
+      "note": "检查样例：保留这条复盘，跨日清空后仍须能看到。"
+    }
+  ],
+  "closedRounds": [
+    {
+      "id": "old-retell",
+      "endedAt": "2026-10-20",
+      "recordedAt": "2026-10-20T09:00:00+08:00",
+      "reason": "维护中断，本轮结束",
+      "type": "violate"
+    }
+  ],
+  "library": [
+    {
+      "id": "candidate-read",
+      "name": "阅读后写一句理解",
+      "rule": "每次读完一段内容，用一句自己的话写下理解。",
+      "direction": "ability",
+      "related": [],
+      "status": "ready",
+      "suggestedParentId": "retell"
+    },
+    {
+      "id": "candidate-rest",
+      "name": "午间走一小段",
+      "rule": "午饭后在方便的时候走动一小段，观察自己的精力。",
+      "direction": "vitality",
+      "related": [],
+      "status": "ready",
+      "suggestedParentId": null
+    },
+    {
+      "id": "draft-chat",
+      "name": "自然地开启交谈",
+      "rule": "",
+      "direction": "presence",
+      "related": [],
+      "status": "draft",
+      "suggestedParentId": null
+    }
+  ],
+  "maintenance": {
+    "confirmedThrough": "2026-10-24",
+    "lastSubmittedOn": "2026-10-25",
+    "armedOn": "2026-10-25",
+    "activationDates": [
+      "2026-10-15",
+      "2026-10-19",
+      "2026-10-20",
+      "2026-10-21",
+      "2026-10-23"
+    ],
+    "latestObservedDay": "2026-10-26",
+    "latestObservedAt": "2026-10-26T04:00:00.000Z"
+  }
+}
