@@ -5,7 +5,7 @@
   const source = document.currentScript?.src;
   if (!source) return;
   const base = new URL('../', source);
-  let registration, checkRegistration, updating = false, suppressed = null;
+  let registration, pendingCheck, updating = false, suppressed = null;
   const observed = new WeakSet();
   let notice;
   function hide() { if (notice) { notice.hidden = true; notice.style.display = 'none'; } }
@@ -40,20 +40,68 @@
     if (registration.active && registration.waiting?.state === 'installed') {
       showUpdate(registration.waiting);
       window.dispatchEvent(new Event('policy-tree:update-available'));
+    } else if (!updating) {
+      hide();
     }
   }
+
+  async function checkRemote() {
+    if (!registration) {
+      registration = await navigator.serviceWorker.register(new URL('sw.js', base).href, {
+        scope: base.pathname, updateViaCache: 'none',
+      });
+      registration.addEventListener('updatefound', check);
+    }
+    check();
+    if (!registration.waiting && !registration.installing) {
+      await registration.update();
+      check();
+    }
+    if (registration.active && registration.waiting?.state === 'installed') return 'waiting';
+    if (registration.installing || registration.waiting || registration.active?.state === 'activating') return 'installing';
+    if (registration.active?.state === 'activated') return 'current';
+    throw new Error('No active or installing service worker');
+  }
+
+  function requestCheck() {
+    if (!pendingCheck) {
+      pendingCheck = Promise.resolve().then(checkRemote).finally(() => {
+        if (registration && !registration.active && !registration.waiting && !registration.installing) {
+          registration.removeEventListener('updatefound', check);
+          registration = undefined;
+        }
+        pendingCheck = undefined;
+      });
+    }
+    return pendingCheck;
+  }
+
+  function checkInBackground() {
+    void requestCheck().catch(() => { /* Keep the current app available. */ });
+  }
+
+  window.CvpPwa = {
+    checkForUpdate() {
+      suppressed = null;
+      check();
+      return requestCheck();
+    },
+  };
+
   // Also support existing consumers without applying any update automatically.
   window.addEventListener('policy-tree:apply-update', () => {
     if (!registration?.waiting || registration.waiting.state !== 'installed') return;
     updating = true; registration.waiting.postMessage({ type: 'SKIP_WAITING' });
   });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) window.location.reload(); });
-  window.addEventListener('policy-tree:check-update', () => checkRegistration?.());
-  window.addEventListener('focus', () => { void registration?.update().catch(() => undefined); checkRegistration?.(); });
-  void navigator.serviceWorker.register(new URL('sw.js', base).href, { scope: base.pathname, updateViaCache: 'none' })
-    .then(reg => {
-      registration = reg; checkRegistration = check;
-      reg.addEventListener('updatefound', check); check();
-      void reg.update().catch(() => undefined);
-    }).catch(() => { /* Online use remains available if offline preparation fails. */ });
+  window.addEventListener('policy-tree:check-update', () => {
+    check();
+    checkInBackground();
+  });
+  window.addEventListener('focus', checkInBackground);
+  window.addEventListener('online', checkInBackground);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkInBackground();
+  });
+  checkInBackground();
 }());

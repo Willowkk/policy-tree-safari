@@ -193,7 +193,20 @@
   }
   function renderSettings() {
     ++importRequest;
-    $('settings-view').innerHTML = `<header class="page-heading"><h1>设置</h1></header><div class="quiet-card"><button type="button" class="settings-row" data-core-action="export"><span>导出 JSON</span><span class="chevron">›</span></button><button type="button" class="settings-row" data-core-action="import"><span>导入 JSON</span><span class="chevron">›</span></button></div><input id="core-import-file" type="file" accept=".json,application/json" aria-label="选择 JSON 备份" hidden><p class="core-error" id="core-backup-error" role="alert"></p><section id="core-import-review" hidden class="core-review"></section><p class="settings-note">数据仅保存在本机。JSON 包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>`;
+    const updateControls = R.production ? `
+      <button type="button" class="settings-row" data-core-action="check-update">检查更新</button>
+      <p class="small-label" id="core-update-status" role="status" hidden></p>` : '';
+    $('settings-view').innerHTML = `
+      <header class="page-heading"><h1>设置</h1></header>
+      <div class="quiet-card">
+        <button type="button" class="settings-row" data-core-action="export"><span>导出 JSON</span><span class="chevron">›</span></button>
+        <button type="button" class="settings-row" data-core-action="import"><span>导入 JSON</span><span class="chevron">›</span></button>
+        ${updateControls}
+      </div>
+      <input id="core-import-file" type="file" accept=".json,application/json" aria-label="选择 JSON 备份" hidden>
+      <p class="core-error" id="core-backup-error" role="alert"></p>
+      <section id="core-import-review" hidden class="core-review"></section>
+      <p class="settings-note">数据仅保存在本机。JSON 包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>`;
     $('core-import-file').addEventListener('change', async inputEvent => {
       const request = ++importRequest;
       const file = inputEvent.target.files[0]; inputEvent.target.value = ''; pendingImport = null; $('core-import-review').hidden = true; $('core-backup-error').textContent = ''; if (!file) return;
@@ -213,6 +226,29 @@
         review.innerHTML = `<p>文件已校验：当前节点 ${incoming.nodes.length} 个，过往轮次 ${incoming.archived.length} 个，成长观察 ${incoming.observations.length} 条，神圣座位 ${incoming.seats.length} 个。</p><p>合并新增记录；当前内容保留本机版本，已结束轮次不会复活。若备份也已漏维护，会先结算归档。</p>${pristine?'<label class="core-compact" style="display:flex;gap:10px;align-items:flex-start"><input id="core-import-empty" type="checkbox" checked> 替换未使用示例，在空白空间恢复备份</label>':''}<p class="core-compact">导入成功后会关闭当前未保存的编辑草稿。</p>${backup?.migrated ? '<p>确认后将迁移到 CVP Kits。</p>' : ''}${incoming.importNotice ? `<p>${esc(incoming.importNotice)}</p>` : ''}<div class="core-actions"><button type="button" class="primary" data-core-action="confirm-import">确认导入</button><button type="button" class="text" data-core-action="cancel-import">取消</button></div>`;
       } catch (error) { if (request === importRequest) $('core-backup-error').textContent = error.message; }
     });
+  }
+  async function checkAppUpdate(button) {
+    const status = $('core-update-status');
+    status.hidden = false;
+    const pwa = window.CvpPwa;
+    if (!pwa) {
+      status.textContent = '当前环境无法检查更新。';
+      return;
+    }
+    status.textContent = '正在检查更新…';
+    button.disabled = true;
+    try {
+      const result = await pwa.checkForUpdate();
+      status.textContent = {
+        waiting: '新版本已准备好。请在提示中点「更新」。',
+        installing: '正在准备应用资源，请稍候。',
+        current: '未发现新版本。',
+      }[result];
+    } catch (_) {
+      status.textContent = '暂时无法检查更新，请确认联网后重试。';
+    } finally {
+      button.disabled = false;
+    }
   }
   function mergeImport(local, incoming, at, emptyRestore) {
     return L.settle(B.merge(emptyRestore ? S.emptyForRestore(local) : local, incoming), at);
@@ -289,6 +325,7 @@
     if (action === 'violate') { const affected = affectedNodes(id); if (!affected.length) return; showDialog('记录违反', `<form class="core-form" data-core-form="violate" data-id="${esc(id)}"><p class="comparison">本轮将结束；完整内容、维护和修改记录归入过往轮次，结束后不能恢复本轮。</p><ul>${affected.map(node => `<li class="core-note">${esc(node.name)}</li>`).join('')}</ul><label for="core-ended-date">实际违反日期</label><input id="core-ended-date" name="day" type="date" value="${TODAY}" min="${dayOf(affected[0].activatedAt)}" max="${TODAY}" required><label for="core-violation-note">情况（选填）</label><textarea id="core-violation-note" name="note" maxlength="20000"></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">确认结束本轮</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
     if (action === 'reflect' || action === 'reflect-archive') { const node = snapshotDraftNode(id); if (!node) return; showDialog('复盘', `<form class="core-form" data-core-form="reflect" data-id="${esc(id)}"><p class="core-note">${esc(node.name)}</p><label for="core-reflection">复盘内容</label><textarea id="core-reflection" name="note" maxlength="20000" required></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">保存</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
     if (action === 'export') void exportJSON();
+    if (action === 'check-update') void checkAppUpdate(control);
     if (action === 'import') $('core-import-file').click();
     if (action === 'confirm-import') confirmImport();
     if (action === 'cancel-import') { ++importRequest; pendingImport = null; $('core-import-review').hidden = true; }
@@ -349,12 +386,12 @@
     if (!result.ok) showError(result.error); else clearError();
     const wasLoading=loading; loading = false; renderAll(true); if(wasLoading)renderSettings(); notifyStatus(); return result.ok;
   }
-  // All paths, including Settings/Seats/export/import/observations, attempt settlement
+  // Policy and backup interactions attempt settlement
   // before reading or mutating the old active tree. Form state remains outside renders.
   policyTreeWorkspace.addEventListener('click', inputEvent => {
     const target = inputEvent.target.closest('button,summary'); if (!target || loading) return;
     const action = target.dataset.coreAction;
-    if (['maintain', 'export', 'retry-storage', 'raw-export', 'close-dialog', 'confirm-import', 'cancel-import'].includes(action) || target.dataset.close) return;
+    if (['maintain', 'export', 'check-update', 'retry-storage', 'raw-export', 'close-dialog', 'confirm-import', 'cancel-import'].includes(action) || target.dataset.close) return;
     boundary();
   }, true);
   window.addEventListener('focus', () => { if(!writerOwned)requestWriter();else if(!loading)boundary(); });
