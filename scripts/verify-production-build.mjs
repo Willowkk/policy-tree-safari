@@ -14,13 +14,15 @@ const constant = name => {
 const base = constant('BASE'), precache = constant('PRECACHE'), release = constant('RELEASE'), prefix = constant('CACHE_PREFIX');
 assert.ok(base.startsWith('/') && base.endsWith('/'), 'Canonical deployment base');
 const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
-const expected = ['preview-ledger.js', 'production-runtime.js', 'preview-store.js', 'preview-seed.js', 'preview-backup.js', 'preview-seats.js', 'production-ui.js', 'production-migration.js', 'preview-core.js', 'production-pwa.js'];
+const expected = [
+  'preview-ledger.js', 'production-runtime.js', 'preview-store.js', 'preview-seed.js', 'preview-backup.js',
+  'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'preview-core.js',
+  'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',
+];
 const scriptPaths = scripts.map(source => new URL(source, 'https://policy-tree.test' + base).pathname);
 const logicalPaths = scriptPaths.map(path=>path.replace(/\.[a-f0-9]{12}\.js$/,'.js'));
 for (const path of scriptPaths) assert.match(path, /\.[a-f0-9]{12}\.js$/, 'Executable URL is content fingerprinted');
-for (const file of expected) assert.ok(logicalPaths.includes(base + 'app/' + file), 'Production script present: ' + file);
-assert.ok(logicalPaths.indexOf(base + 'app/production-migration.js') < logicalPaths.indexOf(base + 'app/preview-core.js'), 'Migration before core');
-assert.ok(logicalPaths.indexOf(base + 'app/production-pwa.js') > logicalPaths.indexOf(base + 'app/preview-core.js'), 'PWA after core');
+assert.deepEqual(logicalPaths, expected.map(file => base + 'app/' + file), 'Production scripts run in dependency order');
 for (const source of scripts) {
   const url = new URL(source, 'https://policy-tree.test' + base);
   assert.equal(url.origin, 'https://policy-tree.test', 'No external executable dependency');
@@ -36,12 +38,15 @@ for (const icon of manifest.icons) {
   assert.ok(icon.src.startsWith(base)); assert.ok(precache.includes(icon.src));
   await readFile(join(directory, icon.src.slice(base.length)));
 }
+let hasDashboardStyles = false;
 for (const match of html.matchAll(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi)) {
   const url = new URL(match[1], 'https://policy-tree.test' + base);
   assert.equal(url.origin, 'https://policy-tree.test');
   assert.ok(url.pathname.startsWith(base), 'Link remains under deployment base');
   assert.ok(precache.includes(url.pathname), 'Link is precached: ' + url.pathname);
+  if (/^app\/shell\/dashboard\.[a-f0-9]{12}\.css$/.test(url.pathname.slice(base.length))) hasDashboardStyles = true;
 }
+assert.ok(hasDashboardStyles, 'Dashboard stylesheet is fingerprinted and precached');
 const files = [];
 async function visit(dir) {
   for (const item of await readdir(dir, { withFileTypes: true })) {

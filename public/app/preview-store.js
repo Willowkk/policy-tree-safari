@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const clone = value => JSON.parse(JSON.stringify(value));
-  function create({ storage, key, initial, validate, settle, now, canWrite = () => true, decodeLegacy }) {
+  function create({ storage, key, initial, validate, settle, now, canWrite = () => true, decodeLegacy, codec }) {
     let memory = null, revision = 0, seen = false, issue = null;
     const fail = (code, message) => Object.assign(new Error(message), { code });
     function read() {
@@ -11,7 +11,10 @@
       try {
         let value = JSON.parse(raw);
         let needsMigration = false;
-        if (value?.format !== 'policy-tree-growth-local' || value.version !== 3) {
+        if (codec) {
+          value = codec.decode(value, raw, now());
+          needsMigration = value.needsMigration === true;
+        } else if (value?.format !== 'policy-tree-growth-local' || value.version !== 3) {
           if (typeof decodeLegacy !== 'function') throw new Error();
           value = decodeLegacy(value, raw, now());
           needsMigration = true;
@@ -26,7 +29,7 @@
       ensureWriter();
       const normalized = validate(state);
       const envelope = { format: 'policy-tree-growth-local', version: 3, revision: previousRevision + 1, savedAt: at, state: normalized };
-      try { storage.setItem(key, JSON.stringify(envelope)); } catch (_) { throw fail('STORAGE_WRITE_FAILED', '保存失败，本次操作尚未生效；原记录保留，请先导出备份。'); }
+      try { storage.setItem(key, JSON.stringify(codec ? codec.encode(envelope) : envelope)); } catch (_) { throw fail('STORAGE_WRITE_FAILED', '保存失败，本次操作尚未生效；原记录保留，请先导出备份。'); }
       memory = clone(normalized); revision = envelope.revision; seen = true; issue = null;
       return clone(memory);
     }
