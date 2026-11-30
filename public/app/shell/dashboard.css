@@ -69,7 +69,12 @@
   filter: brightness(1.08);
 }
 
-.cvp-dashboard :is(a, button, h1):focus-visible {
+#cvp-kit-host:focus,
+.cvpd-title h1:focus {
+  outline: none;
+}
+
+.cvp-dashboard :is(a, button):focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }

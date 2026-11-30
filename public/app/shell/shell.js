@@ -8,7 +8,6 @@
   const home = document.getElementById('cvp-dashboard');
   const host = document.getElementById('cvp-kit-host');
   const content = document.getElementById('cvp-kit-content');
-  const back = document.getElementById('cvp-back-to-hub');
   let currentKit;
   let initialized = false;
   let pendingImport = null;
@@ -138,6 +137,7 @@
     if (kit) {
       cancelImport();
       dashboard.showMessage('');
+      host.setAttribute('aria-label', kit.name);
       kit.mount(content, kitContext);
     }
     home.hidden = !!kit;
@@ -146,7 +146,7 @@
     if (initialized && core.writerStatus() === 'primary') core.beforeInteraction();
     if (!kit) renderStatus();
     if (initialized) {
-      (kit ? back : home.querySelector('h1')).focus({ preventScroll: true });
+      (kit ? host : home.querySelector('h1')).focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
     initialized = true;
