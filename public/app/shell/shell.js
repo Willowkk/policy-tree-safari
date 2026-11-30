@@ -9,7 +9,6 @@
   const host = document.getElementById('cvp-kit-host');
   const content = document.getElementById('cvp-kit-content');
   const back = document.getElementById('cvp-back-to-hub');
-  const theme = document.querySelector('meta[name=theme-color]');
   let currentKit;
   let initialized = false;
   let pendingImport = null;
@@ -155,8 +154,6 @@
     }
     home.hidden = !!kit;
     host.hidden = !kit;
-    document.documentElement.dataset.cvpView = kit ? 'kit' : 'hub';
-    theme.content = kit ? '#f5f5f7' : '#101310';
     document.title = kit ? `${kit.name} · CVP Kits` : 'CVP Kits';
     if (initialized && core.writerStatus() === 'primary') core.beforeInteraction();
     if (!kit) renderStatus();
