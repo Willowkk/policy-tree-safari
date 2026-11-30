@@ -51,25 +51,14 @@
     return 'downloaded';
   }
 
-  function storageBytes() {
-    try {
-      const stored = localStorage.getItem(runtime.storageKey);
-      return new TextEncoder().encode(stored ?? '').byteLength;
-    } catch (_) {
-      return null;
-    }
-  }
-
   function renderStatus() {
     if (home.hidden) return;
     const kits = registry.list().map(kit => ({
-      id: kit.id, name: kit.name, version: kit.version, href: registry.route(kit.id), summary: kit.getStatusSummary(),
+      name: kit.id === 'policy_tree' ? 'PolicyTree' : kit.name,
+      href: registry.route(kit.id),
+      icon: kit.icon,
     }));
-    const writer = core.writerStatus();
-    dashboard.render({
-      summary: writer === 'loading' ? null : kits.find(kit => kit.id === 'policy_tree')?.summary,
-      writer, storageBytes: storageBytes(), kits,
-    });
+    dashboard.render({ writer: core.writerStatus(), kits });
   }
 
   function cancelImport() {
@@ -131,7 +120,6 @@
     onImportFile: inspectFile,
     onConfirmImport: confirmImport,
     onCancelImport() { cancelImport(); dashboard.showMessage(''); },
-    onRetryWriter() { core.retryStorage(); },
   });
 
   const kitContext = Object.freeze({

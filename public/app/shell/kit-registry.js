@@ -5,6 +5,7 @@
    * @typedef {object} CvpKitModule
    * @property {string} id Stable backup key, using snake_case.
    * @property {string} name
+   * @property {string} [icon] Icon URL for the Hub entry.
    * @property {string} version
    * @property {(container: HTMLElement, context: {navigate: Function, notifyStatusChange: Function}) => void} mount
    * @property {() => void} unmount Release view resources. The local data session may outlive the view.

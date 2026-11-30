@@ -8,6 +8,7 @@
   const PolicyTreeKit = {
     id: 'policy_tree',
     name: 'Policy Tree',
+    icon: 'icon.svg',
     version: 'v0.5',
     mount(container) {
       if (workspace.parentNode !== container) container.appendChild(workspace);
