@@ -1,8 +1,23 @@
-# Policy Tree · Safari Local Edition v0.5
+# CVP Kits · Policy Tree
 
 [简体中文](README_CN.md) · [Product design](Design_EN.md) · [Open app](https://willowkk.github.io/policy-tree-safari/)
 
-A personal PWA with no login and local storage. Capability, Vitality, and Presence organize policies and observations within one real parent-child tree. There is no automatic sync, account binding, system reminder, focus timer, or reservation scheduling.
+A personal workbench PWA with no login and local storage. The Hub organizes entry points by kit, and currently ships one kit: **Policy Tree** (v0.5 core), where Capability, Vitality, and Presence organize policies and observations within one real parent-child tree. There is no automatic sync, account binding, system reminder, focus timer, or reservation scheduling.
+
+## The Hub: CVP Kits
+
+Opening the app lands on the CVP Kits Hub: a two-column grid of kit cards with icon and name. Click a card to enter that kit; Policy Tree is currently the only one.
+
+- Kits register under a stable ID. `policy_tree` is Policy Tree's backup key, at route `#/kit/policy-tree`. Unrecognised addresses fall back to the Hub.
+- Only one kit is mounted at a time. Return from a kit with `[← HUB]`, the leftmost item in Policy Tree's bottom navigation.
+- The Hub footer holds the **global backup**: export writes one CVP Kits JSON envelope (`envelope_version` 4) covering every registered kit; import validates everything, shows a summary, then asks you to confirm.
+- This version restores **one** kit atomically per import. A backup carrying several kits is rejected whole, never partially written.
+- Older single-app `policy-tree-backup` v3 files still import, and upgrade to the Kits format on confirmation.
+- The write lock is inherited from Policy Tree: a read-only window can still export, but cannot import or confirm.
+
+## The Policy Tree Kit
+
+Every section below describes behaviour inside Policy Tree.
 
 ## Today: Practice and Maintain
 
@@ -45,7 +60,20 @@ Unsubmitted drafts are not saved records; reload persistence of drafts is not a 
 
 ## Settings: Complete JSON Backup and Restore
 
-The only routine actions are **Export JSON and Import JSON**. Export includes current and all saved past rounds, complete rules/versions, maintenance and activation allowances, observations/linked snapshots, candidates/drafts/returns/trials, every seat's two chains/generations/precedents/history, and retained legacy source material.
+Settings has three rows: **Export JSON, Import JSON, Check for updates**.
+
+The two export points differ in scope, and either file imports from either place:
+
+| Entry | Content | Best for |
+| --- | --- | --- |
+| Policy Tree → Settings → Export JSON | Policy Tree only, `policy-tree-backup` version 3 | Single-kit migration, messaging apps |
+| Hub → Export global JSON | Kits envelope with every kit, `envelope_version` 4 | Full-device migration, long-term archive |
+
+The kit's own import also accepts a Kits envelope and picks out the Policy Tree payload.
+
+**Check for updates** appears in production builds only: it requests newer assets once and reports "a new version is ready", "preparing assets", "already current", or "cannot check". The app never updates, reloads, or replaces data behind your back.
+
+The Hub export includes current and all saved past rounds, complete rules/versions, maintenance and activation allowances, observations/linked snapshots, candidates/drafts/returns/trials, every seat's two chains/generations/precedents/history, and retained legacy source material.
 
 Import accepts JSON only. Validate the whole file, review a summary, confirm, then save atomically.
 
@@ -93,6 +121,6 @@ POLICY_TREE_BASE=/policy-tree-safari/ npm run build
 POLICY_TREE_BASE=/policy-tree-safari/ npm run preview
 ```
 
-The entry is [index.html](index.html), business modules are in [public/app](public/app/), and output is `dist/`. Use HTTP/HTTPS; double-clicking build files is not an installation method. GitHub Actions retains the original Pages address.
+The entry is [index.html](index.html), the kit shell is in [public/app/shell](public/app/shell/) (registry, Hub, backup envelope, routing), business modules are in [public/app](public/app/), and output is `dist/`. Use HTTP/HTTPS; double-clicking build files is not an installation method. GitHub Actions retains the original Pages address.
 
-The production project passes 162/162 tests. The project-path build verifies 10 script dependencies and 20 offline assets. Desktop checks cover an explicit PWA update retaining records, complete JSON export/import, and reopening after the local server stops. See [Design_EN.md Section12.10](Design_EN.md#1210-validation-and-publication-record); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.
+The project passes **202/202** tests, 32 of which cover the kit shell shipped on 2026-11-30: registry contract, Hub rendering and the write lock, envelope export, the single-kit restore limit, route mounting, the import flow, and share-sheet fallback. The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Section 13](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.

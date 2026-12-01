@@ -1,10 +1,10 @@
 # Policy Tree · Safari Local Edition Design
 
-> Version: v0.5 · Updated: October 26, 2026
+> Version: v0.5 core + CVP Kits shell · Updated: December 1, 2026
 > Product: A Safari PWA with no login and local storage
 > Basis: The approved HTML prototype and confirmed rules. This document defines the target; test and release results are recorded separately.
 
-> **Reading scope:** Sections 1–11 retain the historical v0.4 design and delivery facts. Section 12 defines the current v0.5 implementation and acceptance criteria; its counting, missed-day, archive, migration, and concurrency rules take precedence. Record this release only after verification, without treating earlier test counts as current evidence.
+> **Reading scope:** Sections 1–11 retain the historical v0.4 design and delivery facts. Section 12 defines the v0.5 implementation and acceptance criteria; its counting, missed-day, archive, migration, and concurrency rules take precedence. Section 13 covers the CVP Kits shell launched on 2026-11-30 and changes none of those business rules. Record this release only after verification, without treating earlier test counts as current evidence.
 
 ## 1. Purpose and Scope
 
@@ -450,3 +450,88 @@ Retain the original address and `policy-tree:local:v1` key. Read legacy `policy-
 Legacy data has no daily-maintenance evidence. Preserve nodes, complete events, both seat chains, and original content; old calendar numbers are retained only as legacy display values, never fabricated success records. Arm strict maintenance on the migration date without retroactively penalizing dates governed by the older app. Unassigned directions require user confirmation instead of being silently labeled Capability.
 
 Migration is not automatic sync. Never replay queued operations or pending activations, and never offer a way to undo already-saved terminal facts. Old JSON restored into fresh storage follows the same unknown-evidence and genuine-maintenance rules.
+
+## 13. CVP Kits Shell (launched 2026-11-30)
+
+> This section describes the kit layer only. The maintenance, missed-day settlement, archive, observation, and seat rules in Section 12 remain in force unchanged.
+
+### 13.1 Goal and Constraints
+
+Policy Tree needs company: further tools that share the same local storage, backup format, and visual language, without introducing accounts, sync, or cross-device machinery.
+
+| Constraint | Decision |
+| --- | --- |
+| Shape | Still a static PWA: no server, no database, no account |
+| Data space | Every kit shares one local data space and one write lock |
+| Dependencies | The shell is a classic script with no build-time or runtime third-party library |
+| Mounting | Exactly one kit is mounted at a time; switching unmounts the previous one |
+| Branding | The Hub is titled CVP Kits; inside a kit no brand heading is shown |
+
+### 13.2 Hub and Routing
+
+| Route | Presentation |
+| --- | --- |
+| `#/` | Hub: two-column kit grid plus global backup controls |
+| `#/kit/<id>` | That kit; underscores become hyphens in the route |
+
+- Cards combine an 80px icon with the kit name; a kit without an icon falls back to its first letter, marked `aria-hidden`.
+- An unrecognised hash is normalised back to `#/` with `history.replaceState` rather than rendering a blank page.
+- The document title is `CVP Kits` or `<kit name> · CVP Kits`.
+- After a route change focus moves to the Hub heading or the kit container, and the page returns to the top. Re-entering the same kit neither remounts it nor moves focus again.
+- `[← HUB]` returns from a kit, sitting leftmost in Policy Tree's bottom navigation rather than consuming one of the four primary entries.
+
+### 13.3 Kit Contract
+
+| Field | Requirement |
+| --- | --- |
+| `id` | `^[a-z][a-z0-9_]*$`; also the backup payload key, so it must not change after release |
+| `name` | Non-empty; used by the card and the title |
+| `icon` | Optional relative icon URL |
+| `version` | Non-empty string |
+| `mount(container, context)` | Render; `context` exposes `navigate` and `notifyStatusChange` |
+| `unmount()` | Release the view; the local data session may outlive it |
+| `getStatusSummary()` | Return a summary synchronously, without writing |
+| `exportData()` | Return the kit's complete payload synchronously |
+| `validateAndImportData(data, { dryRun })` | Validate before committing; `dryRun` returns a summary only |
+
+A missing method, an invalid id, or a duplicate registration throws, and the registry itself is frozen against runtime extension.
+
+### 13.4 Global Backup Envelope v4
+
+| Field | Meaning |
+| --- | --- |
+| `envelope_version` | Fixed at 4 |
+| `app` | Fixed at `cvp_kits_suite` |
+| `exported_at` | ISO timestamp that must also be a valid calendar date |
+| `active_kits` | Non-empty, duplicate-free key list that mirrors `payload` exactly |
+| `payload` | Object keyed by kit id |
+| `revision` | Optional non-negative safe integer; local records must carry it |
+
+- Files are capped at 20 MiB and rejected above that.
+- Export prefers the system share sheet, named `cvp-kits-YYYY-MM-DD.json`. A cancelled share counts as incomplete and never degrades into a silent download; hosts without sharing fall back to a download.
+- Restore is fixed as validate → summarise → confirm → commit atomically. A backup naming an unknown kit, or carrying more than one kit, is rejected whole with no partial write.
+- Legacy single-app `policy-tree-backup` v3 and local `policy-tree-growth-local` v3 files still import, wrapped as a `policy_tree` payload and flagged as migrated.
+
+### 13.5 Local Storage and Older Clients
+
+The local record stays on `policy-tree:local:v1`, now holding a Kits envelope with a `revision`. An older client refuses that shape instead of overwriting it, so a still-open old tab cannot write back the old model and drop archives or observations. A local envelope may carry exactly one kit payload.
+
+### 13.6 Write Lock and Read-Only Boundary
+
+| Writer state | Hub behaviour |
+| --- | --- |
+| `loading` | Export, import, and confirm all disabled |
+| `readonly` | Export only; import and confirm disabled |
+| `primary` | Everything enabled |
+
+The state comes from the same Policy Tree safety lock. A writable window settles missed maintenance before entering a kit, matching Section 12; a read-only window can still browse, read, and export the last saved record.
+
+### 13.7 Manual Update Check
+
+Production builds only. It requests newer assets once and reports "a new version is ready", "preparing assets", "already current", "cannot check", or a temporary failure. The app never updates, reloads, or replaces records on its own.
+
+### 13.8 Verification and Boundaries
+
+On 2026-12-01 the project passed **202/202** tests, 32 of them covering the shell: 6 for the registry contract, 10 for the Hub, 16 for shell flows. Those tests use `node:test`, a `vm` context, and a minimal DOM stub, adding no dependency such as jsdom. The project-path build and the GitHub Pages workflow both pass.
+
+Boundaries: physical iPhone Home Screen installation, system sharing, and file restoration remain untested; this version restores one kit per import; a second kit does not exist yet, so the multi-kit grid and richer status summaries remain design slack.
