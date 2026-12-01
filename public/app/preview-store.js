@@ -14,7 +14,7 @@
       if (pending && typeof pending.catch === 'function') pending.catch(() => {});
     } catch (_) { /* Persistence is a hint; never surface it. */ }
   }
-  function create({ storage, key, initial, validate, settle, now, canWrite = () => true, decodeLegacy, codec }) {
+  function create({ storage, key, initial, validate, settle, now, canWrite = () => true, decodeLegacy, codec, format = 'policy-tree-growth-local' }) {
     let memory = null, revision = 0, seen = false, issue = null;
     const fail = (code, message) => Object.assign(new Error(message), { code });
     function read() {
@@ -27,12 +27,12 @@
         if (codec) {
           value = codec.decode(value, raw, now());
           needsMigration = value.needsMigration === true;
-        } else if (value?.format !== 'policy-tree-growth-local' || value.version !== 3) {
+        } else if (value?.format !== format || value.version !== 3) {
           if (typeof decodeLegacy !== 'function') throw new Error();
           value = decodeLegacy(value, raw, now());
           needsMigration = true;
         }
-        if (!value || value.format !== 'policy-tree-growth-local' || value.version !== 3 || !Number.isSafeInteger(value.revision) || value.revision < 0 || !Number.isFinite(Date.parse(value.savedAt))) throw new Error();
+        if (!value || value.format !== format || value.version !== 3 || !Number.isSafeInteger(value.revision) || value.revision < 0 || !Number.isFinite(Date.parse(value.savedAt))) throw new Error();
         const state = validate(value.state); seen = true;
         return { ...value, state, needsMigration };
       } catch (error) { if (error?.code === 'CLOCK_REVERSED') throw error; throw fail('STORAGE_CORRUPT', '本机记录无法校验，已停止写入，原始内容未被覆盖。'); }
@@ -41,7 +41,7 @@
     function write(state, previousRevision, at) {
       ensureWriter();
       const normalized = validate(state);
-      const envelope = { format: 'policy-tree-growth-local', version: 3, revision: previousRevision + 1, savedAt: at, state: normalized };
+      const envelope = { format, version: 3, revision: previousRevision + 1, savedAt: at, state: normalized };
       try { storage.setItem(key, JSON.stringify(codec ? codec.encode(envelope) : envelope)); } catch (_) { throw fail('STORAGE_WRITE_FAILED', '保存失败，本次操作尚未生效；原记录保留，请先导出备份。'); }
       memory = clone(normalized); revision = envelope.revision; seen = true; issue = null;
       requestPersistence();
@@ -82,7 +82,12 @@
         return { ok: true, state: saved, previous: original, settled };
       } catch (error) { issue = error; return { ok: false, state: memory ? clone(memory) : null, previous: original, settled, error }; }
     }
-    return { load, peek, transact, snapshot: () => memory ? clone(memory) : null, error: () => issue, revision: () => revision };
+    /* Hold an in-memory record without writing: lets a kit start from an empty
+       state without turning a dry run into a save. */
+    function prime(state) {
+      memory = clone(validate(state)); revision = 0; issue = null;
+    }
+    return { load, peek, prime, transact, snapshot: () => memory ? clone(memory) : null, error: () => issue, revision: () => revision };
   }
   window.PreviewStore = { create };
 })();

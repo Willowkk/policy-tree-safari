@@ -63,7 +63,7 @@ dialog{border:0;padding:0;width:min(540px,calc(100% - 32px));max-height:min(90dv
   </section>
   <section id="today-view" aria-label="今日"><header class="page-heading"><h1>今日</h1></header><p class="settings-note">正在读取本机记录…</p></section>
   <section id="settings-view" aria-label="设置" hidden></section>
-  <section id="seat-view" aria-label="神圣座位" hidden></section>
+  <section id="seat-view" class="ps-root" aria-label="神圣座位" hidden></section>
 </main>
 <nav class="bottom-nav" aria-label="主导航">
   <a href="#/" id="cvp-back-to-hub" class="hub-link" aria-label="返回 CVP Kits 启动台">[← HUB]</a>
@@ -92,6 +92,7 @@ dialog{border:0;padding:0;width:min(540px,calc(100% - 32px));max-height:min(90dv
 <script src="%BASE_URL%app/shared/values.js"></script>
 <script src="%BASE_URL%app/shared/ids.js"></script>
 <script src="%BASE_URL%app/shared/clock.js"></script>
+<script src="%BASE_URL%app/shared/seats.js"></script>
 <script src="%BASE_URL%app/preview-ledger.js"></script>
 <script src="%BASE_URL%app/production-runtime.js"></script>
 <script src="%BASE_URL%app/preview-store.js"></script>
@@ -103,9 +104,11 @@ dialog{border:0;padding:0;width:min(540px,calc(100% - 32px));max-height:min(90dv
 <script src="%BASE_URL%app/shell/master-envelope.js"></script>
 <script src="%BASE_URL%app/shell/writer.js"></script>
 <script src="%BASE_URL%app/shell/commit.js"></script>
+<script src="%BASE_URL%app/shell/migrate.js"></script>
 <script src="%BASE_URL%app/preview-core.js"></script>
 <script src="%BASE_URL%app/shell/kit-registry.js"></script>
 <script src="%BASE_URL%app/shell/policy-tree-kit.js"></script>
+<script src="%BASE_URL%app/shell/sacred-seat-kit.js"></script>
 <script src="%BASE_URL%app/shell/dashboard.js"></script>
 <script src="%BASE_URL%app/shell/shell.js"></script>
 <script src="%BASE_URL%app/production-pwa.js"></script>

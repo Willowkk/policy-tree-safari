@@ -15,10 +15,10 @@ const base = constant('BASE'), precache = constant('PRECACHE'), release = consta
 assert.ok(base.startsWith('/') && base.endsWith('/'), 'Canonical deployment base');
 const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
 const expected = [
-  'shared/text.js', 'shared/values.js', 'shared/ids.js', 'shared/clock.js',
+  'shared/text.js', 'shared/values.js', 'shared/ids.js', 'shared/clock.js', 'shared/seats.js',
   'preview-ledger.js', 'production-runtime.js', 'preview-store.js', 'preview-seed.js', 'preview-backup.js',
-  'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'shell/writer.js', 'shell/commit.js', 'preview-core.js',
-  'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',
+  'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'shell/writer.js', 'shell/commit.js', 'shell/migrate.js', 'preview-core.js',
+  'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/sacred-seat-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',
 ];
 const scriptPaths = scripts.map(source => new URL(source, 'https://policy-tree.test' + base).pathname);
 const logicalPaths = scriptPaths.map(path=>path.replace(/\.[a-f0-9]{12}\.js$/,'.js'));

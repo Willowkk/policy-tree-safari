@@ -69,6 +69,17 @@
   filter: brightness(1.08);
 }
 
+.cvp-dashboard .cvpd-notice {
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: var(--cvpd-blue-tint);
+  color: #0b4c8c;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .cvp-dashboard .cvpd-kit-summary {
   margin-top: -3px;
   color: var(--muted);

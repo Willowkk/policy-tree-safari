@@ -164,6 +164,36 @@
     onCancelImport() { cancelImport(); dashboard.showMessage(''); },
   });
 
+  // A1: seats used to live inside the Policy Tree record. Move them once, under
+  // the workspace lock, before any kit renders from either key.
+  let migrationStarted = false;
+  function migrateCombinedSeats() {
+    if (migrationStarted || !window.CvpWriter.canWrite()) return;
+    migrationStarted = true;
+    let result;
+    try {
+      result = window.CvpMigrate.seats({
+        storage: {
+          getItem: key => localStorage.getItem(key),
+          setItem: (key, value) => localStorage.setItem(key, value),
+          removeItem: key => localStorage.removeItem(key),
+        },
+        now: () => runtime.now(),
+        policy: { key: runtime.storageKey, codec: envelope.localCodec },
+        sacred: { key: window.SacredSeatStore.key, codec: window.SacredSeatStore.codec() },
+      });
+    } catch (error) {
+      dashboard.showMessage(error.message, { error: true });
+      return;
+    }
+    if (result.error) { dashboard.showMessage(result.error, { error: true }); return; }
+    if (!result.moved) return;
+    window.PreviewCore?.retryStorage?.();
+    registry.get('sacred_seat')?.reload?.();
+    renderStatus();
+    dashboard.showNotice(`已将 ${result.moved} 个神圣座位拆分迁移至独立套件。`);
+  }
+
   const kitContext = Object.freeze({
     navigate: hash => { window.location.hash = hash; },
     notifyStatusChange: renderStatus,
@@ -213,6 +243,8 @@
     commit: window.CvpCommit.apply,
   });
   core.subscribe(renderStatus);
+  window.CvpWriter.subscribe(state => { if (state.owned) migrateCombinedSeats(); });
+  if (window.CvpWriter.canWrite()) migrateCombinedSeats();
   window.addEventListener('hashchange', showRoute);
   showRoute();
 })();

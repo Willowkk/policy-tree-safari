@@ -42,7 +42,7 @@ function fakeKit(id, overrides = {}) {
   return { kit, record };
 }
 
-function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt } = {}) {
+function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt, migration = { moved: 0 } } = {}) {
   const home = dashboardRoot();
   const heading = element('h1');
   home.querySelector = selector => selector === 'h1' ? heading : null;
@@ -54,10 +54,11 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
     ids: { 'cvp-dashboard': home, 'cvp-kit-host': host, 'cvp-kit-content': content },
   });
 
-  const calls = { renders: [], messages: [], reviews: [], reviewClears: 0 };
+  const calls = { renders: [], messages: [], reviews: [], reviewClears: 0, notices: [], migrations: [], reloads: 0 };
   const dashboard = {
     render(state) { calls.renders.push(state); },
     showMessage(text, options) { calls.messages.push({ text, error: !!options?.error }); },
+    showNotice(text) { calls.notices.push(text); },
     showImportReview(review) { calls.reviews.push(review); },
     clearImportReview() { calls.reviewClears++; },
   };
@@ -68,14 +69,25 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
     writerStatus() { return core.status; },
     beforeInteraction() { core.boundaries++; },
     subscribe(listener) { core.listeners.push(listener); return () => {}; },
+    retryStorage() { calls.reloads++; },
   };
-  const runtime = { now: () => now, day: () => now.slice(0, 10) };
+  const runtime = { now: () => now, day: () => now.slice(0, 10), storageKey: 'policy-tree:local:v1' };
   const history = { state: null, replaced: [], replaceState(state, title, url) { history.replaced.push(url); } };
   const windowListeners = {};
+  const writerListeners = [];
+  let writerState = writer;
   const window = {
     location: { hash },
     CvpDashboard: { create(root, bound) { handlers = bound; return dashboard; } },
-    CvpWriter: { NAME: 'cvp-kits:writer', canWrite: () => writer === 'primary', freeze() {} },
+    CvpWriter: {
+      NAME: 'cvp-kits:writer',
+      canWrite: () => writerState === 'primary',
+      pending: () => false,
+      subscribe(listener) { writerListeners.push(listener); return () => {}; },
+      freeze() {},
+    },
+    CvpMigrate: { seats: options => { calls.migrations.push(options); return migration; } },
+    SacredSeatStore: { key: 'policy-tree:sacred-seat:v1', codec: () => ({}) },
     PreviewCore: core,
     PreviewRuntime: runtime,
     addEventListener(type, handler) { (windowListeners[type] ||= []).push(handler); },
@@ -97,10 +109,11 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
   vm.runInContext(shellSource, context);
 
   return {
-    home, host, content, heading, document, core, calls, history, timers, url, navigator, window,
+    home, host, content, heading, document, core, calls, history, timers, url, navigator, window, writerListeners,
     shell: context.window.CvpShell,
     dashboard: context.window.CvpDashboard,
     handlers: () => handlers,
+    setWriter(value) { writerState = value; },
     go(hash) {
       window.location.hash = hash;
       for (const handler of windowListeners.hashchange || []) handler({});
@@ -108,6 +121,36 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
     file(name, text) { return { name, size: new TextEncoder().encode(String(text)).byteLength, text: async () => text }; },
   };
 }
+
+test('combined seats are split before anything renders, and the Hub says so once', () => {
+  const h = harness({ migration: { moved: 3, total: 3 }, kits: [fakeKit('policy_tree').kit] });
+  assert.equal(h.calls.migrations.length, 1, 'a writable workspace migrates on load');
+  assert.equal(h.calls.migrations[0].policy.key, 'policy-tree:local:v1');
+  assert.equal(h.calls.migrations[0].sacred.key, 'policy-tree:sacred-seat:v1');
+  assert.equal(h.calls.reloads, 1, 'Policy Tree is reloaded so it stops holding the old seats');
+  assert.deepEqual(h.calls.notices, ['已将 3 个神圣座位拆分迁移至独立套件。']);
+});
+
+test('an empty seat list migrates silently, without a notice', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  assert.equal(h.calls.migrations.length, 1);
+  assert.deepEqual(h.calls.notices, []);
+});
+
+test('a read-only workspace does not attempt the migration', () => {
+  const h = harness({ writer: 'readonly', kits: [fakeKit('policy_tree').kit] });
+  assert.equal(h.calls.migrations.length, 0);
+  h.setWriter('primary');
+  for (const listener of h.writerListeners) listener({ owned: true });
+  assert.equal(h.calls.migrations.length, 1, 'it runs as soon as the lock is acquired');
+});
+
+test('a refused migration is reported instead of silently keeping the seats combined', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit], migration: { moved: 0, error: '座位数据与现有记录冲突，未做任何更改：判例内容不同' } });
+  assert.equal(h.calls.messages.at(-1).error, true);
+  assert.match(h.calls.messages.at(-1).text, /冲突/);
+  assert.deepEqual(h.calls.notices, []);
+});
 
 test('the shell exposes the workspace lock and the multi-key committer', () => {
   const h = harness({ kits: [fakeKit('policy_tree').kit] });

@@ -9,6 +9,8 @@
           <h1 tabindex="-1">CVP Kits</h1>
         </header>
 
+        <p class="cvpd-notice" data-cvp="notice" role="status" hidden></p>
+
         <nav class="cvpd-grid" aria-label="套件" data-cvp="kits"></nav>
 
         <footer class="cvpd-tray" aria-label="备份">
@@ -45,6 +47,11 @@
       field.message.textContent = message;
       field.message.dataset.tone = error ? 'warning' : 'good';
       field.message.hidden = !message;
+    }
+
+    function showNotice(message) {
+      field.notice.textContent = message || '';
+      field.notice.hidden = !message;
     }
 
     function render({ writer, kits }) {
@@ -124,7 +131,7 @@
       onCancelImport();
     });
 
-    return { render, showImportReview, clearImportReview, showMessage };
+    return { render, showImportReview, clearImportReview, showMessage, showNotice };
   }
 
   window.CvpDashboard = { create };

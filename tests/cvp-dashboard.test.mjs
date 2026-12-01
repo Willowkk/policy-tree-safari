@@ -31,7 +31,7 @@ test('the hub template only ever exposes handles the dashboard actually binds', 
   assert.deepEqual(h.root.classList.added, ['cvp-dashboard']);
   assert.deepEqual(h.root.fieldKeys().sort(), [
     'cancel', 'confirm', 'export', 'file', 'import', 'kits',
-    'message', 'review', 'reviewDetails', 'reviewError', 'reviewMessage',
+    'message', 'notice', 'review', 'reviewDetails', 'reviewError', 'reviewMessage',
   ]);
   assert.match(h.root.innerHTML, /<h1 tabindex="-1">CVP Kits<\/h1>/);
 });

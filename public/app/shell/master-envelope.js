@@ -85,32 +85,42 @@
   }
 
   // Store writes one record on the original storage key, under the same lock.
-  // Older clients reject this wrapper before they can overwrite it.
-  const localCodec = Object.freeze({
-    decode(value, raw, at) {
-      if (record(value) && isMaster(value)) {
-        const saved = validateMaster(value);
-        const backup = saved.payload[policyTree];
-        if (!own(saved, 'revision') || saved.active_kits.length !== 1 || !policyBackupV3(backup)) {
-          throw new Error('CVP Kits 本机记录格式无效。');
+  // Older clients reject this wrapper before they can overwrite it. Every kit's
+  // local record uses the same envelope and revision rules, only the payload key
+  // and the payload's own format differ.
+  function codecFor(spec) {
+    const { id, format, version, localFormat = 'policy-tree-growth-local' } = spec;
+    const matches = value => value?.format === format && value.version === version;
+    return Object.freeze({
+      decode(value, raw, at) {
+        if (record(value) && isMaster(value)) {
+          const saved = validateMaster(value);
+          const backup = saved.payload[id];
+          if (!own(saved, 'revision') || saved.active_kits.length !== 1 || !matches(backup)) {
+            throw new Error('CVP Kits 本机记录格式无效。');
+          }
+          return {
+            format: localFormat,
+            version: 3,
+            revision: saved.revision,
+            savedAt: saved.exported_at,
+            state: backup,
+          };
         }
-        return {
-          format: 'policy-tree-growth-local',
-          version: 3,
-          revision: saved.revision,
-          savedAt: saved.exported_at,
-          state: backup,
-        };
-      }
-      const previous = policyLocalV3(value) ? value : window.PreviewMigration.decode(value, raw, at);
-      return { ...previous, needsMigration: true };
-    },
-    encode({ state, revision, savedAt }) {
-      if (!validRevision(revision)) throw new Error('CVP Kits 本机记录版本无效。');
-      const backup = { format: 'policy-tree-backup', version: 3, ...state };
-      return { ...envelope(policyPayload(backup), savedAt), revision };
-    },
-  });
+        // Only Policy Tree has released single-app records to migrate.
+        if (id !== policyTree) throw new Error('CVP Kits 本机记录格式无效。');
+        const previous = policyLocalV3(value) ? value : window.PreviewMigration.decode(value, raw, at);
+        return { ...previous, needsMigration: true };
+      },
+      encode({ state, revision, savedAt }) {
+        if (!validRevision(revision)) throw new Error('CVP Kits 本机记录版本无效。');
+        const backup = { format, version, ...state };
+        return { ...envelope({ [id]: backup }, savedAt), revision };
+      },
+    });
+  }
 
-  window.CvpMasterEnvelope = Object.freeze({ serialize, parse, localCodec });
+  const localCodec = codecFor({ id: policyTree, format: 'policy-tree-backup', version: 3 });
+
+  window.CvpMasterEnvelope = Object.freeze({ serialize, parse, localCodec, codecFor });
 })();
