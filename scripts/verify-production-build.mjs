@@ -57,7 +57,7 @@ async function visit(dir) {
   }
 }
 await visit(directory); files.sort();
-const digest = createHash('sha256').update(base).update(await readFile(new URL('../src/service-worker.template.js', import.meta.url), 'utf8'));
+const digest = createHash('sha256').update(base).update(await readFile(new URL('../config/service-worker.template.js', import.meta.url), 'utf8'));
 for (const file of files) digest.update(relative(directory, file)).update(await readFile(file));
 assert.equal(release, prefix + digest.digest('hex').slice(0, 16), 'Release fingerprints every deployed file, including classic scripts');
 console.log(`Production build verified: ${base}, ${scripts.length} script dependencies, ${precache.length} offline assets, ${release}`);

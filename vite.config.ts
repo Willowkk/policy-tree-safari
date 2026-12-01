@@ -31,7 +31,7 @@ export default defineConfig({
       await visit(directory);
       list.sort();
       const digest = createHash("sha256");
-      const template = await readFile("src/service-worker.template.js", "utf8");
+      const template = await readFile("config/service-worker.template.js", "utf8");
       digest.update(base);
       digest.update(template);
       for (const file of list) {
