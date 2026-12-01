@@ -43,5 +43,23 @@
     return true;
   }
 
-  window.CvpCommit = Object.freeze({ apply });
+  /* Same guarantee for callers that write through their own stores: snapshot
+     the keys, run the work, restore everything if any of it throws. */
+  function run(storage, keys, action) {
+    if (!Array.isArray(keys) || !keys.length) throw fail('INVALID_WRITES', '没有需要提交的写入。');
+    const snapshot = [...new Set(keys)].map(key => ({ key, value: storage.getItem(key) }));
+    try {
+      return action();
+    } catch (error) {
+      const restored = restore(storage, snapshot);
+      const reason = error?.message || '写入失败';
+      if (!restored) {
+        window.CvpWriter?.freeze?.(reason + '，且回滚未完成。请立即导出备份。');
+        throw fail('ROLLBACK_FAILED', reason + '，且回滚未完成。本机记录可能只更新了一部分，请立即导出备份并停止编辑。');
+      }
+      throw fail('WRITE_FAILED', reason + '。所有改动已回滚，本机记录保持写入前的状态。');
+    }
+  }
+
+  window.CvpCommit = Object.freeze({ apply, run });
 }());

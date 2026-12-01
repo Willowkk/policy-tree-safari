@@ -208,15 +208,22 @@
         const content = await file.text();
         if (request !== importRequest) return;
         const backup = window.CvpShell?.parseBackup(content);
-        const policyData = backup?.payload.policy_tree;
+        const payload = backup?.payload;
+        const policyData = payload?.policy_tree;
         if (backup && (policyData?.format !== 'policy-tree-backup' || policyData.version !== 3)) {
           fail('Policy Tree 备份需包含完整的 v3 数据。');
         }
-        const incoming = validateImport(B.parse(backup ? JSON.stringify(policyData) : content));
+        // Seats belong to the Sacred Seats kit. Take them out of the tree payload
+        // here so this entry point and the Hub import behave the same way.
+        const legacySeats = policyData && Array.isArray(policyData.seats) ? policyData.seats : [];
+        const seatData = payload?.sacred_seat || (legacySeats.length ? { format: 'sacred-seat-backup', version: 1, seats: legacySeats } : null);
+        if (seatData && !window.SacredSeatKit) fail('此备份含神圣座位，但当前版本没有神圣座位套件，已整次拒绝。');
+        const treeData = seatData && policyData ? { ...policyData, seats: [] } : policyData;
+        const incoming = validateImport(B.parse(backup ? JSON.stringify(treeData) : content));
         const pristine = S.isPristine(lastState);
-        pendingImport = { incoming, migrated: backup?.migrated };
+        pendingImport = { incoming, migrated: backup?.migrated, seatData };
         const review = $('core-import-review'); review.hidden = false;
-        review.innerHTML = `<p>文件已校验：当前节点 ${incoming.nodes.length} 个，过往轮次 ${incoming.archived.length} 个，成长观察 ${incoming.observations.length} 条。</p><p>合并新增记录；当前内容保留本机版本，已结束轮次不会复活。若备份也已漏维护，会先结算归档。</p>${pristine?'<label class="core-compact" style="display:flex;gap:10px;align-items:flex-start"><input id="core-import-empty" type="checkbox" checked> 替换未使用示例，在空白空间恢复备份</label>':''}<p class="core-compact">导入成功后会关闭当前未保存的编辑草稿。</p>${backup?.migrated ? '<p>确认后将迁移到 CVP Kits。</p>' : ''}${incoming.importNotice ? `<p>${esc(incoming.importNotice)}</p>` : ''}<div class="core-actions"><button type="button" class="primary" data-core-action="confirm-import">确认导入</button><button type="button" class="text" data-core-action="cancel-import">取消</button></div>`;
+        review.innerHTML = `<p>文件已校验：当前节点 ${incoming.nodes.length} 个，过往轮次 ${incoming.archived.length} 个，成长观察 ${incoming.observations.length} 条。</p><p>合并新增记录；当前内容保留本机版本，已结束轮次不会复活。若备份也已漏维护，会先结算归档。</p>${seatData ? `<p>此备份含 ${seatData.seats.length} 个神圣座位，确认后将同时导入「神圣座位」套件。</p>` : ''}${pristine?'<label class="core-compact" style="display:flex;gap:10px;align-items:flex-start"><input id="core-import-empty" type="checkbox" checked> 替换未使用示例，在空白空间恢复备份</label>':''}<p class="core-compact">导入成功后会关闭当前未保存的编辑草稿。</p>${backup?.migrated ? '<p>确认后将迁移到 CVP Kits。</p>' : ''}${incoming.importNotice ? `<p>${esc(incoming.importNotice)}</p>` : ''}<div class="core-actions"><button type="button" class="primary" data-core-action="confirm-import">确认导入</button><button type="button" class="text" data-core-action="cancel-import">取消</button></div>`;
       } catch (error) { if (request === importRequest) $('core-backup-error').textContent = error.message; }
     });
   }
@@ -262,11 +269,20 @@
   }
   function confirmImport() {
     if (!pendingImport) return;
-    const { incoming, migrated } = pendingImport;
+    const { incoming, migrated, seatData } = pendingImport;
+    const keys = [R.storageKey, ...(seatData ? [window.SacredSeatStore.key] : [])];
     try {
-      importData(incoming, { emptyRestore: !!$('core-import-empty')?.checked });
+      window.CvpCommit.run(storage, keys, () => {
+        importData(incoming, { emptyRestore: !!$('core-import-empty')?.checked });
+        if (seatData) window.SacredSeatKit.validateAndImportData(seatData);
+      });
       toast(migrated ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机' : 'JSON 已合并并保存到本机');
-    } catch (error) { $('core-backup-error').textContent = error.message; }
+    } catch (error) {
+      // The commit rolled the keys back, so drop the in-memory copy that no longer matches.
+      reloadSaved();
+      window.SacredSeatKit?.reload?.();
+      $('core-backup-error').textContent = error.message;
+    }
   }
   function exportData() {
     boundary(); // On write failure, export the last valid snapshot.
@@ -367,7 +383,8 @@
   notice.innerHTML = '<span></span><div style="display:flex;gap:18px"><button type="button" class="text" data-core-action="retry-storage">重新读取</button><button type="button" class="text" data-core-action="raw-export">导出原始记录</button></div>';
   policyTreeWorkspace.querySelector('.preview-line').after(notice);
   const extraStyle = document.createElement('style'); extraStyle.textContent = '.core-related{border:0;padding:0;margin:15px 0}.core-related legend{color:var(--secondary);font-size:12px}.core-related label{display:inline-flex!important;align-items:center;gap:5px;margin-right:20px;font-size:13px}.core-related input{width:auto!important;margin:0!important}.core-history time{font-variant-numeric:tabular-nums}'; document.head.appendChild(extraStyle);
-  store = window.PreviewStore.create({ storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, key: R.storageKey, codec: window.CvpMasterEnvelope?.localCodec, decodeLegacy: window.PreviewMigration.decode, canWrite: () => writer.canWrite(), initial: createSeed, validate: state => B.validate(state), settle: (state,at)=>{const next=L.settle(state,at);return next.archived.some(item=>!state.archived.some(old=>old.id===item.id))?S.changed(next):next;}, now: clock });
+  const storage = { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key) };
+  store = window.PreviewStore.create({ storage, key: R.storageKey, codec: window.CvpMasterEnvelope?.localCodec, decodeLegacy: window.PreviewMigration.decode, canWrite: () => writer.canWrite(), initial: createSeed, validate: state => B.validate(state), settle: (state,at)=>{const next=L.settle(state,at);return next.archived.some(item=>!state.archived.some(old=>old.id===item.id))?S.changed(next):next;}, now: clock });
   function reloadSaved() {
     refreshClock(); const result = !writer.canWrite() ? store.peek() : store.load();
     readableState = result.ok || !!result.state;

@@ -18,6 +18,7 @@
       for (const dialog of workspace.querySelectorAll('dialog[open]')) dialog.close();
       workspace.hidden = true;
     },
+    storageKey: () => window.PreviewRuntime.storageKey,
     getStatusSummary: () => core.getStatusSummary(),
     statusLabel() {
       const summary = core.getStatusSummary();

@@ -96,3 +96,34 @@ test('an empty write set is rejected before any key is touched', () => {
   assert.throws(() => h.commit.apply(h.store, []), error => error.code === 'INVALID_WRITES');
   assert.equal(h.store.map.get('policy-tree:local:v1'), '{"revision":7}');
 });
+
+test('a caller writing through its own stores is rolled back the same way', () => {
+  const h = harness();
+  assert.throws(
+    () => h.commit.run(h.store, ['policy-tree:local:v1', 'policy-tree:sacred-seat:v1'], () => {
+      h.store.setItem('policy-tree:local:v1', '{"revision":8}');
+      throw new Error('套件写入失败');
+    }),
+    error => error.code === 'WRITE_FAILED' && /套件写入失败/.test(error.message) && /已回滚/.test(error.message),
+  );
+  assert.equal(h.store.map.get('policy-tree:local:v1'), '{"revision":7}');
+});
+
+test('a failed restore during run freezes the workspace instead of pretending', () => {
+  const map = new Map([['a', '1']]);
+  let broken = false;
+  const storage = {
+    getItem: key => map.has(key) ? map.get(key) : null,
+    setItem: (key, value) => { if (broken) throw new Error('回滚被拒绝'); map.set(key, value); },
+    removeItem: key => map.delete(key),
+  };
+  const frozen = [];
+  const context = vm.createContext({ window: { CvpWriter: { freeze: reason => frozen.push(reason) } }, Set, Array, Error, Object });
+  vm.runInContext(source, context);
+  assert.throws(() => context.window.CvpCommit.run(storage, ['a'], () => {
+    storage.setItem('a', '2');
+    broken = true;
+    throw new Error('写入中断');
+  }), error => error.code === 'ROLLBACK_FAILED' && /立即导出备份/.test(error.message));
+  assert.equal(frozen.length, 1);
+});

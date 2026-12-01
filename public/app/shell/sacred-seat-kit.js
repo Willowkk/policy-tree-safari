@@ -119,6 +119,7 @@
       seats = result.state.seats;
       window.PreviewSeats.replace(seats);
     },
+    storageKey: () => KEY,
     getStatusSummary() {
       const list = current();
       return { seats: list.length, violatedChains: list.reduce((total, seat) => total + Seats.violatedChains(seat), 0) };

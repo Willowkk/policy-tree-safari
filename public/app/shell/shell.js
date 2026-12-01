@@ -26,6 +26,12 @@
     return backup;
   }
 
+  const storage = {
+    getItem: key => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: key => localStorage.removeItem(key),
+  };
+
   function isStandalone() {
     if (navigator.standalone === true) return true;
     return typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
@@ -104,12 +110,26 @@
       if (request !== importRequest) return;
       const { payload, migrated } = parseBackup(text);
       const entries = Object.entries(payload).map(([id, data]) => ({ kit: registry.get(id), data }));
+      // B2: an older single-kit backup still carries seats inside the tree payload.
+      // Split them out explicitly rather than quietly writing them twice.
+      const policy = payload.policy_tree;
+      const legacySeats = policy && Array.isArray(policy.seats) ? policy.seats.length : 0;
+      let split = 0;
+      if (legacySeats) {
+        const seatKit = registry.get('sacred_seat');
+        if (!seatKit) throw new Error(`此备份含 ${legacySeats} 个神圣座位，但当前版本没有神圣座位套件，已整次拒绝。`);
+        const tree = entries.find(entry => entry.kit.id === 'policy_tree');
+        if (tree) tree.data = { ...tree.data, seats: [] };
+        entries.push({ kit: seatKit, data: { format: 'sacred-seat-backup', version: 1, seats: policy.seats } });
+        split = legacySeats;
+      }
       const details = [];
       for (const { kit, data } of entries) {
         const lines = describeReview(kit, kit.validateAndImportData(data, { dryRun: true }));
         const prefix = entries.length > 1 && lines.length ? `${kit.name}：` : '';
         details.push(...lines.map(line => prefix + line));
       }
+      if (split) details.push(`此备份含 ${split} 个神圣座位，确认后将同时导入「神圣座位」套件。`);
       pendingImport = { entries, migrated };
       dashboard.showMessage('');
       dashboard.showImportReview({
@@ -123,29 +143,29 @@
     }
   }
 
+  // Every participating key is snapshotted first, so a failure leaves the
+  // workspace exactly as it was instead of half restored.
   function confirmImport() {
     if (!pendingImport) return;
     const { entries, migrated } = pendingImport;
+    const keys = entries.map(({ kit }) => kit.storageKey && kit.storageKey()).filter(Boolean);
     const written = [];
     try {
-      for (const { kit, data } of entries) {
-        kit.validateAndImportData(data);
-        written.push(kit.name);
-      }
+      window.CvpCommit.run(storage, keys, () => {
+        for (const { kit, data } of entries) {
+          kit.validateAndImportData(data);
+          written.push(kit.name);
+        }
+      });
       cancelImport();
       dashboard.showMessage(migrated
         ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机。'
         : `${written.join('、')} 已合并并保存到本机。`);
     } catch (error) {
-      const failed = entries[written.length]?.kit.name ?? '剩余套件';
-      const remaining = entries.slice(written.length).map(({ kit }) => kit.name);
-      const settled = written.length
-        ? `已写入 ${written.join('、')}；未写入 ${remaining.join('、')}。`
-        : '没有套件被写入。';
-      dashboard.showMessage(
-        `${failed} 恢复失败：${error.message}。${settled}可在检查存储或写入锁后再次确认重试；已写入的套件按 ID 合并，不会重复计数。`,
-        { error: true },
-      );
+      // A rollback restores the keys, so every kit's in-memory copy is stale.
+      window.PreviewCore?.retryStorage?.();
+      registry.get('sacred_seat')?.reload?.();
+      dashboard.showMessage(error.message, { error: true });
     }
   }
 
@@ -173,11 +193,7 @@
     let result;
     try {
       result = window.CvpMigrate.seats({
-        storage: {
-          getItem: key => localStorage.getItem(key),
-          setItem: (key, value) => localStorage.setItem(key, value),
-          removeItem: key => localStorage.removeItem(key),
-        },
+        storage,
         now: () => runtime.now(),
         policy: { key: runtime.storageKey, codec: envelope.localCodec },
         sacred: { key: window.SacredSeatStore.key, codec: window.SacredSeatStore.codec() },

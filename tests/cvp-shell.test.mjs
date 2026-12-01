@@ -35,6 +35,7 @@ function fakeKit(id, overrides = {}) {
     },
     mount(container, context) { record.mounts.push({ container, context }); },
     unmount() { record.unmounts++; },
+    storageKey: () => 'local:' + id,
     getStatusSummary: () => ({ nodes: 5 }),
     statusLabel: () => '5 条国策',
     ...overrides,
@@ -97,8 +98,14 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt,
   const timers = [];
   const url = { createObjectURL: () => 'blob:cvp-kits', revokeObjectURL() {} };
 
+  const localStore = new Map();
+  const localStorage = {
+    getItem: key => localStore.has(key) ? localStore.get(key) : null,
+    setItem: (key, value) => localStore.set(key, value),
+    removeItem: key => localStore.delete(key),
+  };
   const context = vm.createContext({
-    window, document, history, navigator, File, URL: url,
+    window, document, history, navigator, File, URL: url, localStorage,
     setTimeout: handler => { timers.push(handler); return timers.length; },
     JSON, Date, Object, Array, Error, Set, Map, TextEncoder, queueMicrotask,
   });
@@ -110,6 +117,7 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt,
 
   return {
     home, host, content, heading, document, core, calls, history, timers, url, navigator, window, writerListeners,
+    storage: { snapshot: () => [...localStore.entries()].sort(), write: (key, value) => localStorage.setItem(key, value) },
     shell: context.window.CvpShell,
     dashboard: context.window.CvpDashboard,
     handlers: () => handlers,
@@ -223,7 +231,7 @@ test('a backup carrying two kits validates both and commits them in registration
   assert.equal(h.calls.messages.at(-1).text, 'Policy Tree、notes 已合并并保存到本机。');
 });
 
-test('a commit that fails midway lists both the kits written and the kits left out', async () => {
+test('a failure part-way through an import rolls every kit back and says so', async () => {
   const tree = fakeKit('policy_tree');
   const flaky = fakeKit('notes', {
     validateAndImportData(data, options) {
@@ -236,18 +244,18 @@ test('a commit that fails midway lists both the kits written and the kits left o
   await h.handlers().onImportFile(h.file('backup.json', envelope({
     policy_tree: { version: 3 }, notes: { version: 1 }, review: { version: 1 },
   })));
+  const stored = h.storage.snapshot();
   h.handlers().onConfirmImport();
 
   const message = h.calls.messages.at(-1);
   assert.equal(message.error, true);
-  assert.match(message.text, /^notes 恢复失败：存储已满。/);
-  assert.match(message.text, /已写入 Policy Tree；未写入 notes、review。/);
-  assert.match(message.text, /再次确认重试/);
-  assert.match(message.text, /按 ID 合并，不会重复计数/);
+  assert.match(message.text, /存储已满。所有改动已回滚/);
+  assert.ok(!message.text.includes('已写入'), 'it must not claim a partial write survived');
+  assert.deepEqual(h.storage.snapshot(), stored, 'every participating key is restored');
   assert.equal(review.record.imports.length, 1, 'later kits are not attempted after a failure');
 });
 
-test('the same review can be retried after storage recovers, and the retry is idempotent', async () => {
+test('the same review can be retried after storage recovers', async () => {
   const tree = fakeKit('policy_tree');
   let full = true;
   const notes = fakeKit('notes', {
@@ -268,7 +276,7 @@ test('the same review can be retried after storage recovers, and the retry is id
   assert.equal(h.calls.reviewClears, 2, 'the first inspection and the successful commit each close the dialog');
 });
 
-test('a first-kit failure says nothing was written rather than implying a rollback', async () => {
+test('a first-kit failure also reports a full rollback rather than a partial one', async () => {
   const tree = fakeKit('policy_tree', {
     validateAndImportData(data, options) {
       if (!options?.dryRun) throw new Error('写入被拒绝');
@@ -282,9 +290,49 @@ test('a first-kit failure says nothing was written rather than implying a rollba
 
   const message = h.calls.messages.at(-1);
   assert.equal(message.error, true);
-  assert.match(message.text, /Policy Tree 恢复失败：写入被拒绝。/);
-  assert.match(message.text, /没有套件被写入。/);
+  assert.match(message.text, /写入被拒绝。所有改动已回滚/);
   assert.equal(notes.record.imports.length, 1, 'notes only saw its dry run');
+});
+
+test('an old backup with seats splits them into the Sacred Seats kit', async () => {
+  const tree = fakeKit('policy_tree');
+  const seats = fakeKit('sacred_seat');
+  const h = harness({ kits: [tree.kit, seats.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({
+    policy_tree: { format: 'policy-tree-backup', version: 3, seats: [{ id: 'a' }, { id: 'b' }] },
+  })));
+
+  assert.equal(h.calls.reviews.length, 1);
+  assert.ok(h.calls.reviews[0].details.some(line => line === '此备份含 2 个神圣座位，确认后将同时导入「神圣座位」套件。'));
+  assert.equal(tree.record.imports[0].data.seats.length, 0, 'the tree payload no longer carries seats');
+  assert.equal(seats.record.imports[0].data.seats.length, 2);
+
+  h.handlers().onConfirmImport();
+  assert.equal(seats.record.imports.length, 2, 'the seat kit commits as well');
+  assert.equal(h.calls.messages.at(-1).text, 'Policy Tree、sacred_seat 已合并并保存到本机。');
+});
+
+test('a backup without seats reads as a plain single-kit restore', async () => {
+  const tree = fakeKit('policy_tree');
+  const seats = fakeKit('sacred_seat');
+  const h = harness({ kits: [tree.kit, seats.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({
+    policy_tree: { format: 'policy-tree-backup', version: 3, seats: [] },
+  })));
+  assert.equal(h.calls.reviews.length, 1);
+  assert.ok(!h.calls.reviews[0].details.some(line => line.includes('神圣座位')));
+  assert.equal(seats.record.imports.length, 0, 'the seat kit is not bothered');
+});
+
+test('a backup with seats but no seat kit is refused whole', async () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({
+    policy_tree: { format: 'policy-tree-backup', version: 3, seats: [{ id: 'a' }] },
+  })));
+  assert.equal(h.calls.reviews.length, 0);
+  assert.equal(tree.record.imports.length, 0);
+  assert.match(h.calls.messages.at(-1).text, /没有神圣座位套件/);
 });
 
 test('the hub is the landing route and a kit route swaps the whole document', () => {
