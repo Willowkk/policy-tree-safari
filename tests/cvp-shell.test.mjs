@@ -35,6 +35,7 @@ function fakeKit(id, overrides = {}) {
     mount(container, context) { record.mounts.push({ container, context }); },
     unmount() { record.unmounts++; },
     getStatusSummary: () => ({ nodes: 5 }),
+    statusLabel: () => '5 条国策',
     ...overrides,
   };
   return { kit, record };
@@ -131,10 +132,40 @@ test('a backup naming a kit this build does not ship is refused before anything 
   assert.throws(() => h.shell.parseBackup(envelope({ ghost: { version: 1 } })), /无法导入套件 ghost/);
 });
 
-test('restoring two kits at once is refused while the shell only commits one payload', () => {
-  const h = harness({ kits: [fakeKit('policy_tree').kit, fakeKit('notes').kit] });
-  const text = envelope({ policy_tree: { version: 1 }, notes: { version: 1 } });
-  assert.throws(() => h.shell.parseBackup(text), /每次只能原子恢复一个套件/);
+test('a backup carrying two kits validates both and commits them in registration order', async () => {
+  const tree = fakeKit('policy_tree');
+  const notes = fakeKit('notes');
+  const h = harness({ kits: [tree.kit, notes.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 }, notes: { version: 1 } })));
+
+  assert.equal(tree.record.imports[0].options.dryRun, true);
+  assert.equal(notes.record.imports[0].options.dryRun, true);
+  assert.equal(h.calls.reviews[0].message, '2 个套件的备份已校验。');
+  assert.match(h.calls.reviews[0].details[0], /^Policy Tree：当前节点 5/);
+
+  h.handlers().onConfirmImport();
+  assert.deepEqual(tree.record.imports.map(call => call.options?.dryRun ?? false), [true, false]);
+  assert.equal(tree.record.imports.length, 2);
+  assert.equal(notes.record.imports.length, 2);
+  assert.equal(h.calls.messages.at(-1).text, 'Policy Tree、notes 已合并并保存到本机。');
+});
+
+test('a commit that fails midway names what was already saved instead of claiming success', async () => {
+  const tree = fakeKit('policy_tree');
+  const flaky = fakeKit('notes', {
+    validateAndImportData(data, options) {
+      if (!options?.dryRun) throw new Error('存储已满');
+      return { nodes: 1, archives: 0, observations: 0, seats: 0 };
+    },
+  });
+  const h = harness({ kits: [tree.kit, flaky.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 }, notes: { version: 1 } })));
+  h.handlers().onConfirmImport();
+
+  const message = h.calls.messages.at(-1);
+  assert.equal(message.error, true);
+  assert.match(message.text, /notes 恢复失败：存储已满/);
+  assert.match(message.text, /已保存 Policy Tree/);
 });
 
 test('the hub is the landing route and a kit route swaps the whole document', () => {
@@ -144,7 +175,7 @@ test('the hub is the landing route and a kit route swaps the whole document', ()
   assert.equal(h.host.hidden, true);
   assert.equal(h.document.title, 'CVP Kits');
   assert.equal(h.calls.renders.length, 1);
-  assert.deepEqual(plain(h.calls.renders[0].kits), [{ name: 'PolicyTree', href: '#/kit/policy-tree' }]);
+  assert.deepEqual(plain(h.calls.renders[0].kits), [{ name: 'PolicyTree', href: '#/kit/policy-tree', summary: '5 条国策' }]);
 
   h.go('#/kit/policy-tree');
   assert.equal(h.home.hidden, true);
@@ -237,7 +268,7 @@ test('a valid backup is dry-run, summarised and only committed after confirmatio
   h.handlers().onConfirmImport();
   assert.equal(tree.record.imports.length, 2);
   assert.equal(tree.record.imports[1].options, undefined);
-  assert.equal(h.calls.messages.at(-1).text, '备份已合并并保存到本机。');
+  assert.equal(h.calls.messages.at(-1).text, 'Policy Tree 已合并并保存到本机。');
   assert.equal(h.calls.reviewClears, 2, 'a new inspection clears the stale review, then confirming closes it');
 });
 

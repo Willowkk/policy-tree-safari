@@ -69,6 +69,22 @@
   filter: brightness(1.08);
 }
 
+.cvp-dashboard .cvpd-kit-summary {
+  margin-top: -3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.cvp-dashboard .cvpd-empty {
+  grid-column: 1 / -1;
+  padding: 26px 2px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
 #cvp-kit-host:focus,
 .cvpd-title h1:focus {
   outline: none;

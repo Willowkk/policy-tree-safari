@@ -19,6 +19,12 @@
       workspace.hidden = true;
     },
     getStatusSummary: () => core.getStatusSummary(),
+    statusLabel() {
+      const summary = core.getStatusSummary();
+      if (!summary.activeNodesCount) return '还没有国策';
+      const nightly = { pending: ' · 昨晚待确认', confirmed: ' · 昨晚已确认' }[summary.nightlyStatus] || '';
+      return `${summary.activeNodesCount} 条国策${nightly}`;
+    },
     exportData: () => core.exportData(),
     validateAndImportData(data, { dryRun = false } = {}) {
       if (data?.format !== 'policy-tree-backup' || data.version !== 3) {

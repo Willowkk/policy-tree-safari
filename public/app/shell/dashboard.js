@@ -54,7 +54,14 @@
       const key = JSON.stringify(kits);
       if (displayedKits === key) return;
       displayedKits = key;
-      const links = kits.map(({ name, href, icon }) => {
+      if (!kits.length) {
+        const empty = document.createElement('p');
+        empty.className = 'cvpd-empty';
+        empty.textContent = '暂无可用套件。';
+        field.kits.replaceChildren(empty);
+        return;
+      }
+      const links = kits.map(({ name, href, icon, summary }) => {
         const link = document.createElement('a');
         link.className = 'cvpd-kit';
         link.href = href;
@@ -72,6 +79,12 @@
         const label = document.createElement('span');
         label.textContent = name;
         link.append(symbol, label);
+        if (summary) {
+          const note = document.createElement('small');
+          note.className = 'cvpd-kit-summary';
+          note.textContent = summary;
+          link.append(note);
+        }
         return link;
       });
       field.kits.replaceChildren(...links);

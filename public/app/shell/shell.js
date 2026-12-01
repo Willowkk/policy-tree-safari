@@ -20,11 +20,9 @@
 
   function parseBackup(text) {
     const backup = envelope.parse(text);
-    const ids = Object.keys(backup.payload);
-    for (const id of ids) {
+    for (const id of Object.keys(backup.payload)) {
       if (!registry.get(id)) throw new Error(`此版本无法导入套件 ${id}。`);
     }
-    if (ids.length !== 1) throw new Error('当前版本每次只能原子恢复一个套件。');
     return backup;
   }
 
@@ -56,6 +54,7 @@
       name: kit.id === 'policy_tree' ? 'PolicyTree' : kit.name,
       href: registry.route(kit.id),
       icon: kit.icon,
+      summary: kit.statusLabel ? kit.statusLabel() : '',
     }));
     dashboard.render({ writer: core.writerStatus(), kits });
   }
@@ -64,6 +63,16 @@
     importRequest++;
     pendingImport = null;
     dashboard.clearImportReview();
+  }
+
+  // Only Policy Tree reports a structured summary today; other kits simply
+  // validate until one of them has something worth showing before import.
+  function describeReview(kit, review) {
+    if (kit.id !== 'policy_tree' || !review) return [];
+    return [
+      `当前节点 ${review.nodes} · 过往轮次 ${review.archives} · 成长观察 ${review.observations} · 神圣座位 ${review.seats}`,
+      review.notice,
+    ].filter(Boolean);
   }
 
   async function inspectFile(file) {
@@ -77,16 +86,19 @@
       const text = await file.text();
       if (request !== importRequest) return;
       const { payload, migrated } = parseBackup(text);
-      const [id, data] = Object.entries(payload)[0];
-      const kit = registry.get(id);
-      const review = kit.validateAndImportData(data, { dryRun: true });
-      const details = id === 'policy_tree'
-        ? [`当前节点 ${review.nodes} · 过往轮次 ${review.archives} · 成长观察 ${review.observations} · 神圣座位 ${review.seats}`, review.notice].filter(Boolean)
-        : [];
-      pendingImport = { kit, data, migrated };
+      const entries = Object.entries(payload).map(([id, data]) => ({ kit: registry.get(id), data }));
+      const details = [];
+      for (const { kit, data } of entries) {
+        const lines = describeReview(kit, kit.validateAndImportData(data, { dryRun: true }));
+        const prefix = entries.length > 1 && lines.length ? `${kit.name}：` : '';
+        details.push(...lines.map(line => prefix + line));
+      }
+      pendingImport = { entries, migrated };
       dashboard.showMessage('');
       dashboard.showImportReview({
-        message: migrated ? '已校验旧版备份。确认后将合并并升级为 Kits 格式。' : `${kit.name} 备份已校验。`,
+        message: migrated
+          ? '已校验旧版备份。确认后将合并并升级为 Kits 格式。'
+          : entries.length === 1 ? `${entries[0].kit.name} 备份已校验。` : `${entries.length} 个套件的备份已校验。`,
         details,
       });
     } catch (error) {
@@ -96,13 +108,21 @@
 
   function confirmImport() {
     if (!pendingImport) return;
-    const { kit, data, migrated } = pendingImport;
+    const { entries, migrated } = pendingImport;
+    const written = [];
     try {
-      kit.validateAndImportData(data);
+      for (const { kit, data } of entries) {
+        kit.validateAndImportData(data);
+        written.push(kit.name);
+      }
       cancelImport();
-      dashboard.showMessage(migrated ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机。' : '备份已合并并保存到本机。');
+      dashboard.showMessage(migrated
+        ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机。'
+        : `${written.join('、')} 已合并并保存到本机。`);
     } catch (error) {
-      dashboard.showMessage(error.message, { error: true });
+      const failed = entries[written.length]?.kit.name ?? '其余套件';
+      const settled = written.length ? `已保存 ${written.join('、')}，` : '没有套件被写入，';
+      dashboard.showMessage(`${failed} 恢复失败：${error.message}。${settled}请检查存储后重试。`, { error: true });
     }
   }
 

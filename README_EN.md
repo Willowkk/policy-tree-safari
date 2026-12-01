@@ -9,9 +9,10 @@ A personal workbench PWA with no login and local storage. The Hub organizes entr
 Opening the app lands on the CVP Kits Hub: a two-column grid of kit cards with icon and name. Click a card to enter that kit; Policy Tree is currently the only one.
 
 - Kits register under a stable ID. `policy_tree` is Policy Tree's backup key, at route `#/kit/policy-tree`. Unrecognised addresses fall back to the Hub.
+- Under each card name sits one status line from the kit itself, such as "5 policies · last night pending". It is read-only and never triggers a write.
 - Only one kit is mounted at a time. Return from a kit with `[← HUB]`, the leftmost item in Policy Tree's bottom navigation.
 - The Hub footer holds the **global backup**: export writes one CVP Kits JSON envelope (`envelope_version` 4) covering every registered kit; import validates everything, shows a summary, then asks you to confirm.
-- This version restores **one** kit atomically per import. A backup carrying several kits is rejected whole, never partially written.
+- A backup carrying several kits is validated kit by kit; confirmation is offered only when all of them pass, then they are written in registration order. A mid-way write failure names what was saved instead of claiming overall success.
 - Older single-app `policy-tree-backup` v3 files still import, and upgrade to the Kits format on confirmation.
 - The write lock is inherited from Policy Tree: a read-only window can still export, but cannot import or confirm.
 

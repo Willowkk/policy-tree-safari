@@ -22,8 +22,8 @@ function harness() {
 }
 
 const kits = [
-  { name: 'PolicyTree', href: '#/kit/policy-tree', icon: 'icon.svg' },
-  { name: 'Notes', href: '#/kit/notes' },
+  { name: 'PolicyTree', href: '#/kit/policy-tree', icon: 'icon.svg', summary: '5 条国策 · 昨晚待确认' },
+  { name: 'Notes', href: '#/kit/notes', summary: '' },
 ];
 
 test('the hub template only ever exposes handles the dashboard actually binds', () => {
@@ -67,11 +67,33 @@ test('each kit becomes one link, using its icon or a letter when the kit ships n
   assert.equal(icon.width, 80);
   assert.equal(label.textContent, 'PolicyTree');
 
-  const [letter, noteLabel] = notes.children;
+  const [letter, noteLabel, noteSummary] = notes.children;
   assert.equal(letter.tagName, 'SPAN');
   assert.equal(letter.textContent, 'N');
   assert.equal(letter.attributes['aria-hidden'], 'true');
   assert.equal(noteLabel.textContent, 'Notes');
+  assert.equal(noteSummary, undefined, 'a kit with an empty summary shows no second line');
+});
+
+test('a kit status label rides along under the card name and never becomes a button', () => {
+  const h = harness();
+  h.dashboard.render({ writer: 'primary', kits });
+  const [icon, label, summary] = h.field('kits').children[0].children;
+  assert.equal(icon.tagName, 'IMG');
+  assert.equal(label.textContent, 'PolicyTree');
+  assert.equal(summary.tagName, 'SMALL');
+  assert.equal(summary.className, 'cvpd-kit-summary');
+  assert.equal(summary.textContent, '5 条国策 · 昨晚待确认');
+});
+
+test('an empty registry renders a plain note instead of an empty grid', () => {
+  const h = harness();
+  h.dashboard.render({ writer: 'primary', kits: [] });
+  const [empty] = h.field('kits').children;
+  assert.equal(empty.tagName, 'P');
+  assert.equal(empty.className, 'cvpd-empty');
+  assert.equal(empty.textContent, '暂无可用套件。');
+  assert.equal(h.field('import').disabled, false, 'the lock state still updates with nothing to show');
 });
 
 test('an unchanged kit list is not rebuilt, but the lock state still updates', () => {

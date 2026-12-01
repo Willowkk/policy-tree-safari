@@ -509,7 +509,8 @@ A missing method, an invalid id, or a duplicate registration throws, and the reg
 
 - Files are capped at 20 MiB and rejected above that.
 - Export prefers the system share sheet, named `cvp-kits-YYYY-MM-DD.json`. A cancelled share counts as incomplete and never degrades into a silent download; hosts without sharing fall back to a download.
-- Restore is fixed as validate → summarise → confirm → commit atomically. A backup naming an unknown kit, or carrying more than one kit, is rejected whole with no partial write.
+- Restore is fixed as validate → summarise → confirm → commit in registration order. If any kit fails validation, or the backup names an unknown kit, it is rejected whole before confirmation.
+- A multi-kit write is not a cross-kit transaction: after confirmation each kit commits in turn, and a mid-way failure names both the kits saved and the kit that failed, keeping the pending import retryable. Policy Tree's merge rules are idempotent by ID, so a retry does not double-count.
 - Legacy single-app `policy-tree-backup` v3 and local `policy-tree-growth-local` v3 files still import, wrapped as a `policy_tree` payload and flagged as migrated.
 
 ### 13.5 Local Storage and Older Clients
@@ -534,4 +535,4 @@ Production builds only. It requests newer assets once and reports "a new version
 
 On 2026-12-01 the project passed **202/202** tests, 32 of them covering the shell: 6 for the registry contract, 10 for the Hub, 16 for shell flows. Those tests use `node:test`, a `vm` context, and a minimal DOM stub, adding no dependency such as jsdom. The project-path build and the GitHub Pages workflow both pass.
 
-Boundaries: physical iPhone Home Screen installation, system sharing, and file restoration remain untested; this version restores one kit per import; a second kit does not exist yet, so the multi-kit grid and richer status summaries remain design slack.
+Boundaries: physical iPhone Home Screen installation, system sharing, and file restoration remain untested; multi-kit restore validates everything first and then commits kit by kit, so a storage failure can leave some kits already written; a second kit does not exist yet, so how a two-column grid breathes with a single card is unverified on a real device.

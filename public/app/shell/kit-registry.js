@@ -10,6 +10,7 @@
    * @property {(container: HTMLElement, context: {navigate: Function, notifyStatusChange: Function}) => void} mount
    * @property {() => void} unmount Release view resources. The local data session may outlive the view.
    * @property {() => object} getStatusSummary Read the kit's latest status.
+   * @property {() => string} [statusLabel] One short line for the Hub card. Read-only; omit when there is nothing useful to say.
    * @property {() => object} exportData Return the complete kit payload.
    * @property {(data: object, options?: {dryRun?: boolean}) => object|void} validateAndImportData
    * Validate or commit one payload. A dry run returns a summary without committing imported data.
