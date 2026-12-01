@@ -106,6 +106,10 @@ Migration does not replay queued operations or automatically confirm activations
 
 Open the [app](https://willowkk.github.io/policy-tree-safari/) in Safari, use it directly, or choose Share → Add to Home Screen. Keep the first open online until offline resources are ready. Cached core records then work offline. No Apple developer membership or weekly signing renewal is needed.
 
+- **Install first, then start recording.** On iOS a Home Screen web app and a Safari tab hold separate storage: records created in Safari never appear in the installed app, or the reverse. Pick the entry point you intend to keep and start empty or import a backup there.
+- **iOS / iPadOS 15.4 or newer is required.** The write lock depends on `navigator.locks`; older systems fall back to read-only, where you can read and export but not save.
+- The Home Screen app is exempt from Safari's seven-day data cap, but the system can still reclaim it under storage pressure. Regular JSON exports remain the only reliable external copy.
+
 Use a modern browser on Mac or Windows. Devices, browsers, private windows, addresses, and Home Screen entries do not necessarily share storage. Keep one primary entry, transfer with JSON, and remember that friends at the same URL have their own records.
 
 Updates change the program, not personal records; installation/cache is not backup. You choose when to update. Failed saves retain usable data and drafts with an error. One safely locked writer is allowed per data space; others are read-only. Missing safe locks also means read-only, with access/export of the last saved snapshot rather than unprotected writes.
@@ -124,4 +128,4 @@ POLICY_TREE_BASE=/policy-tree-safari/ npm run preview
 
 The entry is [index.html](index.html), the kit shell is in [public/app/shell](public/app/shell/) (registry, Hub, backup envelope, routing), business modules are in [public/app](public/app/), and output is `dist/`. Use HTTP/HTTPS; double-clicking build files is not an installation method. GitHub Actions retains the original Pages address.
 
-The project passes **202/202** tests, 32 of which cover the kit shell shipped on 2026-11-30: registry contract, Hub rendering and the write lock, envelope export, the single-kit restore limit, route mounting, the import flow, and share-sheet fallback. The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Section 13](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.
+The project passes **223/223** tests, 50 of which cover the kit shell: 6 for the registry contract, 12 for the Hub, 4 for kit registration and status, and 28 for routing and the import flow, including export honesty, multi-kit restore, failure reporting, and the iOS keyboard nudge. The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Section 13](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.

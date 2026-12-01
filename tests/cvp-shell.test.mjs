@@ -79,7 +79,7 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
     addEventListener(type, handler) { (windowListeners[type] ||= []).push(handler); },
     scrollTo() { window.scrolled = (window.scrolled || 0) + 1; },
   };
-  const navigator = { share: undefined, canShare: undefined };
+  const navigator = { share: undefined, canShare: undefined, standalone: false };
   const timers = [];
   const url = { createObjectURL: () => 'blob:cvp-kits', revokeObjectURL() {} };
 
@@ -94,7 +94,7 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
   vm.runInContext(shellSource, context);
 
   return {
-    home, host, content, heading, document, core, calls, history, timers, url, navigator,
+    home, host, content, heading, document, core, calls, history, timers, url, navigator, window,
     shell: context.window.CvpShell,
     dashboard: context.window.CvpDashboard,
     handlers: () => handlers,
@@ -328,6 +328,24 @@ test('a kit that cannot describe itself loses its status line, not the whole Hub
   assert.equal(h.home.hidden, false, 'returning still works when the label throws');
 });
 
+test('a field focused inside an open dialog is nudged above the iOS keyboard', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const field = { matches: selector => selector === 'input, textarea, select', closest: selector => selector === 'dialog[open]' ? {} : null, scrolled: 0, scrollIntoView() { field.scrolled++; } };
+  h.document.dispatch('focusin', { target: field });
+  assert.equal(h.timers.length, 1);
+  h.timers[0]();
+  assert.equal(field.scrolled, 1);
+});
+
+test('focus outside a dialog is left to the browser', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const outside = { matches: () => true, closest: () => null, scrollIntoView() { throw new Error('should not scroll'); } };
+  h.document.dispatch('focusin', { target: outside });
+  const plain = { closest: () => ({}), matches: () => false };
+  h.document.dispatch('focusin', { target: plain });
+  assert.equal(h.timers.length, 0);
+});
+
 test('status changes from the kit re-render the hub only while it is visible', () => {
   const h = harness({ kits: [fakeKit('policy_tree').kit] });
   const before = h.calls.renders.length;
@@ -403,6 +421,34 @@ test('a refusing host falls back to a dated JSON download', async () => {
   assert.equal(h.document.anchors[0].href, 'blob:cvp-kits');
   assert.equal(h.timers.length, 1);
   h.timers[0]();
+});
+
+test('a home-screen app refuses to pretend a download happened', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  h.navigator.standalone = true;
+  await assert.rejects(() => h.shell.saveBackup('{"a":1}'), /主屏幕模式下无法直接下载文件/);
+  assert.equal(h.document.anchors.length, 0, 'no anchor click is attempted without a download shelf');
+
+  await h.handlers().onExport();
+  const message = h.calls.messages.at(-1);
+  assert.equal(message.error, true);
+  assert.match(message.text, /Safari/);
+});
+
+test('display-mode standalone counts too, since iOS reports it through matchMedia', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  h.window.matchMedia = query => ({ matches: query === '(display-mode: standalone)' });
+  await assert.rejects(() => h.shell.saveBackup('{"a":1}'), /主屏幕模式/);
+  h.window.matchMedia = () => ({ matches: false });
+  assert.equal(await h.shell.saveBackup('{"a":1}'), 'downloaded');
+});
+
+test('a plain browser download is described as a request, not as a saved file', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  await h.handlers().onExport();
+  assert.equal(h.calls.messages.at(-1).error, false);
+  assert.match(h.calls.messages.at(-1).text, /下载项中存在该 JSON/);
+  assert.equal(h.document.anchors.length, 1);
 });
 
 test('the share sheet is preferred, and cancelling it is not reported as a saved backup', async () => {

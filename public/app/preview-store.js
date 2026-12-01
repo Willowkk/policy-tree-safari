@@ -1,6 +1,19 @@
 (function () {
   'use strict';
   const clone = value => JSON.parse(JSON.stringify(value));
+  // Best effort and exactly once: an origin either becomes persistent or stays
+  // best-effort, and neither outcome may influence a save.
+  let persistenceRequested = false;
+  function requestPersistence() {
+    if (persistenceRequested) return;
+    persistenceRequested = true;
+    try {
+      const manager = globalThis.navigator?.storage;
+      if (typeof manager?.persist !== 'function') return;
+      const pending = manager.persist();
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    } catch (_) { /* Persistence is a hint; never surface it. */ }
+  }
   function create({ storage, key, initial, validate, settle, now, canWrite = () => true, decodeLegacy, codec }) {
     let memory = null, revision = 0, seen = false, issue = null;
     const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -31,6 +44,7 @@
       const envelope = { format: 'policy-tree-growth-local', version: 3, revision: previousRevision + 1, savedAt: at, state: normalized };
       try { storage.setItem(key, JSON.stringify(codec ? codec.encode(envelope) : envelope)); } catch (_) { throw fail('STORAGE_WRITE_FAILED', '保存失败，本次操作尚未生效；原记录保留，请先导出备份。'); }
       memory = clone(normalized); revision = envelope.revision; seen = true; issue = null;
+      requestPersistence();
       return clone(memory);
     }
     function load() {

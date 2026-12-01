@@ -26,6 +26,11 @@
     return backup;
   }
 
+  function isStandalone() {
+    if (navigator.standalone === true) return true;
+    return typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+  }
+
   async function saveBackup(content) {
     const file = new File([content], `cvp-kits-${runtime.day()}.json`, { type: 'application/json' });
     const share = { files: [file], title: 'CVP Kits JSON' };
@@ -36,6 +41,11 @@
       }
     } catch (error) {
       if (error.name === 'AbortError') return 'cancelled';
+    }
+    // A home-screen app has no download shelf, so clicking an <a download>
+    // would look like a backup without ever producing a file.
+    if (isStandalone()) {
+      throw new Error('主屏幕模式下无法直接下载文件。请用 Safari 打开同一网址导出，或改用系统分享。');
     }
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
@@ -144,7 +154,7 @@
       try {
         const result = await saveBackup(exportBackup());
         if (result === 'shared') dashboard.showMessage('请在分享菜单中存储 JSON。');
-        if (result === 'downloaded') dashboard.showMessage('已发起完整 JSON 下载。');
+        if (result === 'downloaded') dashboard.showMessage('已请求下载；请确认浏览器下载列表或「文件」App → 下载项中存在该 JSON，且大小不为空。');
       } catch (error) {
         dashboard.showMessage(error.message, { error: true });
       }
@@ -185,7 +195,18 @@
     initialized = true;
   }
 
-  window.CvpShell = Object.freeze({ exportBackup, parseBackup, saveBackup });
+  // iOS raises the keyboard above the layout viewport, so a field focused inside
+  // a bottom sheet can end up hidden behind it. Nudge it back into view once the
+  // keyboard has settled instead of leaving the caret invisible.
+  document.addEventListener('focusin', event => {
+    const field = event.target;
+    if (!field || typeof field.matches !== 'function' || typeof field.closest !== 'function') return;
+    if (!field.matches('input, textarea, select')) return;
+    if (!field.closest('dialog[open]')) return;
+    setTimeout(() => field.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+  });
+
+  window.CvpShell = Object.freeze({ exportBackup, parseBackup, saveBackup, isStandalone });
   core.subscribe(renderStatus);
   window.addEventListener('hashchange', showRoute);
   showRoute();

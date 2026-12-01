@@ -16,7 +16,7 @@
           <div class="cvpd-actions">
             <button type="button" data-cvp="export" disabled>导出全局 JSON</button>
             <button type="button" data-cvp="import" disabled>导入备份</button>
-            <input type="file" accept=".json,application/json" data-cvp="file" hidden>
+            <input type="file" accept="application/json,.json" data-cvp="file" hidden>
           </div>
         </footer>
 

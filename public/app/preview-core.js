@@ -203,7 +203,7 @@
         <button type="button" class="settings-row" data-core-action="import"><span>导入 JSON</span><span class="chevron">›</span></button>
         ${updateControls}
       </div>
-      <input id="core-import-file" type="file" accept=".json,application/json" aria-label="选择 JSON 备份" hidden>
+      <input id="core-import-file" type="file" accept="application/json,.json" aria-label="选择 JSON 备份" hidden>
       <p class="core-error" id="core-backup-error" role="alert"></p>
       <section id="core-import-review" hidden class="core-review"></section>
       <p class="settings-note">数据仅保存在本机。JSON 包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>`;
