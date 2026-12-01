@@ -6,11 +6,11 @@ A personal workbench PWA with no login and local storage. The Hub organizes entr
 
 ## The Hub: CVP Kits
 
-Opening the app lands on the CVP Kits Hub: a two-column grid of kit cards with icon, name, and one status line. Click a card to enter that kit.
+Opening the app lands on the CVP Kits Hub: one full-width row per kit with its name, live status and a chevron, followed by a "Data and updates" group. On an iPhone the two kits and every global action fit on one screen without scrolling.
 
 - Kits register under a stable ID. `policy_tree` is Policy Tree's backup key, at route `#/kit/policy-tree`. Unrecognised addresses fall back to the Hub.
 - Under each card name sits one status line from the kit itself, such as "5 policies · last night pending". It is read-only and never triggers a write.
-- Only one kit is mounted at a time. Return with `[← HUB]`, the leftmost bottom-nav item. Policy Tree keeps `[← HUB] 今日 · My Tree · 设置`; Sacred Seats has the return link only.
+- Only one kit is mounted at a time. Return with `[← HUB]`, the leftmost bottom-nav item. Policy Tree keeps `[← HUB] 今日 · My Tree`; Sacred Seats has the return link only.
 - The Hub footer holds the **global backup**: export writes one CVP Kits JSON envelope (`envelope_version` 4) covering every registered kit; import validates everything, shows a summary, then asks you to confirm.
 - Restore is all-or-nothing: every target key is snapshotted first, and any failed write rolls all of them back. If the rollback itself fails, the workspace turns read-only and tells you to export immediately rather than pretending the restore worked.
 - Older single-app `policy-tree-backup` v3 files still import. If they carry seats, the review says "this backup contains N seats and will also import the Sacred Seats kit"; an empty seat list stays a plain single-kit restore. Without the seat kit installed, such a file is refused whole.
@@ -65,20 +65,13 @@ Its own key, `policy-tree:sacred-seat:v1`, uses the same v4 envelope and revisio
 
 On the first launch after upgrading, seats that used to live inside the Policy Tree record are split out under the workspace lock: write the new key, read it back, then clear the old field, committed together. The Hub shows one notice when that happens; a read-only window skips the split without complaining.
 
-## Settings: Complete JSON Backup and Restore
+## Data and updates: Complete JSON Backup and Restore
 
-Settings has three rows: **Export JSON, Import JSON, Check for updates**.
+Backups and updates have exactly one home, the "Data and updates" group on the Hub: **export global JSON, import a backup, check for updates**. Kits no longer carry their own settings page, so returning to the Hub is always right there.
 
-The two export points differ in scope, and either file imports from either place:
-
-| Entry | Content | Best for |
-| --- | --- | --- |
-| Policy Tree → Settings → Export JSON | Policy Tree only, `policy-tree-backup` version 3 | Single-kit migration, messaging apps |
-| Hub → Export global JSON | Kits envelope with every kit, `envelope_version` 4 | Full-device migration, long-term archive |
-
-The kit's own import also accepts a Kits envelope and picks out the Policy Tree payload.
-
-**Check for updates** appears in production builds only: it requests newer assets once and reports "a new version is ready", "preparing assets", "already current", or "cannot check". The app never updates, reloads, or replaces data behind your back.
+- An export is one Kits envelope (`envelope_version` 4) holding both kits; use it for full-device migration and long-term archive.
+- An import validates, summarises, then asks you to confirm, all-or-nothing. An older single-kit backup carrying seats says so in the summary and imports the Sacred Seats kit as well.
+- **Check for updates** appears in production builds only: it requests newer assets once and reports "a new version is ready", "preparing assets", "already current", or "cannot check". The app never updates, reloads, or replaces data behind your back.
 
 The Hub export includes current and all saved past rounds, complete rules/versions, maintenance and activation allowances, observations/linked snapshots, candidates/drafts/returns/trials, every seat's two chains/generations/precedents/history, and retained legacy source material.
 
