@@ -9,7 +9,8 @@
   const library = [], treeHistory = [];
   let libraryOpen = false, candidateDraft = null, pendingImport = null, store = null, lastState = null, loading = true;
   let editExpected = null, candidateExpected = null, issue = null, importRequest = 0, readableState = false;
-  let canLock = typeof navigator.locks?.request === 'function', writerOwned = false, writerPending = false, releaseWriter = null;
+  // The workspace lock lives in shell/writer.js: one writer for every kit.
+  const writer = window.CvpWriter;
   const statusChanges = new EventTarget();
   const storageFailures = new Set(['STORAGE_UNAVAILABLE', 'STORAGE_REMOVED', 'STORAGE_CORRUPT', 'STORAGE_WRITE_FAILED', 'CLOCK_REVERSED']);
   let statusChangePending = false;
@@ -48,7 +49,7 @@
   }
   function commit(transform, options = {}) {
     refreshClock();
-    if(!writerOwned){showError(new Error(canLock?'另一个窗口正在使用这份记录，当前暂停写入；关闭或离开那个窗口后重试。':'当前环境无法安全锁定本机记录，已暂停写入以保护历史。可以导出备份；请从原网址在支持的浏览器中打开。'));return false;}
+    if(!writer.canWrite()){showError(new Error(writer.supported()?'另一个窗口正在使用这份记录，当前暂停写入；关闭或离开那个窗口后重试。':'当前环境无法安全锁定本机记录，已暂停写入以保护历史。可以导出备份；请从原网址在支持的浏览器中打开。'));return false;}
     const result = store.transact((state,at,previous)=>{const next=transform(state,at,previous)||state;return options.readOnly?next:S.changed(next);}, { settleFirst: options.settleFirst !== false });
     if (!result.ok) { if(result.settled&&result.state){applyState(result.state);renderAll();announceSettled(result.previous,result.state);} showError(result.error); return false; }
     const visibleChanged = JSON.stringify([lastState?.date,lastState?.nodes,lastState?.archived,lastState?.observations,lastState?.library,lastState?.treeHistory,lastState?.seats]) !== JSON.stringify([result.state.date,result.state.nodes,result.state.archived,result.state.observations,result.state.library,result.state.treeHistory,result.state.seats]);
@@ -88,7 +89,7 @@
   }
   function writerStatus() {
     if (loading) return 'loading';
-    return writerOwned && !storageFailures.has(issue?.code) ? 'primary' : 'readonly';
+    return writer.canWrite() && !storageFailures.has(issue?.code) ? 'primary' : 'readonly';
   }
   function notifyStatus() {
     if (statusChangePending) return;
@@ -377,9 +378,9 @@
   window.PreviewSeats.init({ root: $('seat-view'), toast, now: clock, seats: [], onChange(nextSeats, beforeSeats) {
     return commit(state => { if (JSON.stringify(state.seats) !== JSON.stringify(beforeSeats)) fail('座位记录已在其他页面变化，请保留草稿并重新读取。'); state.seats = clone(nextSeats); return state; }, { replaceSeats: false });
   } });
-  store = window.PreviewStore.create({ storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, key: R.storageKey, codec: window.CvpMasterEnvelope?.localCodec, decodeLegacy: window.PreviewMigration.decode, canWrite: () => writerOwned, initial: createSeed, validate: state => B.validate(state), settle: (state,at)=>{const next=L.settle(state,at);return next.archived.some(item=>!state.archived.some(old=>old.id===item.id))?S.changed(next):next;}, now: clock });
+  store = window.PreviewStore.create({ storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, key: R.storageKey, codec: window.CvpMasterEnvelope?.localCodec, decodeLegacy: window.PreviewMigration.decode, canWrite: () => writer.canWrite(), initial: createSeed, validate: state => B.validate(state), settle: (state,at)=>{const next=L.settle(state,at);return next.archived.some(item=>!state.archived.some(old=>old.id===item.id))?S.changed(next):next;}, now: clock });
   function reloadSaved() {
-    refreshClock(); const result = !writerOwned ? store.peek() : store.load();
+    refreshClock(); const result = !writer.canWrite() ? store.peek() : store.load();
     readableState = result.ok || !!result.state;
     if (result.state) applyState(result.state, true, !loading);
     else { const empty = { date: TODAY, nodes: [], archived: [], observations: [], seats: [], library: [], treeHistory: [], closedRounds: [], maintenance: { confirmedThrough: '', lastSubmittedOn: null, activationDates: [] } }; applyState(empty, true, !loading); }
@@ -394,13 +395,13 @@
     if (['maintain', 'export', 'check-update', 'retry-storage', 'raw-export', 'close-dialog', 'confirm-import', 'cancel-import'].includes(action) || target.dataset.close) return;
     boundary();
   }, true);
-  window.addEventListener('focus', () => { if(!writerOwned)requestWriter();else if(!loading)boundary(); });
-  window.addEventListener('blur',()=>{if(releaseWriter)releaseWriter();});
-  window.addEventListener('pageshow', () => { if(!writerOwned)requestWriter();else if(!loading)boundary(); });
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState==='hidden'){if(releaseWriter)releaseWriter();}else if(!writerOwned)requestWriter();else if(!loading)boundary(); });
-  window.addEventListener('pagehide',()=>{if(releaseWriter)releaseWriter();});
+  window.addEventListener('focus', () => { if(!writer.canWrite())requestWriter();else if(!loading)boundary(); });
+  window.addEventListener('blur',()=>writer.release());
+  window.addEventListener('pageshow', () => { if(!writer.canWrite())requestWriter();else if(!loading)boundary(); });
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState==='hidden'){writer.release();}else if(!writer.canWrite())requestWriter();else if(!loading)boundary(); });
+  window.addEventListener('pagehide',()=>writer.release());
   window.addEventListener('storage', inputEvent => { if (inputEvent.key === R.storageKey || inputEvent.key === null) reloadSaved(); });
-  window.addEventListener('preview:clock-change', () => { if(!writerOwned)requestWriter();else boundary(); });
+  window.addEventListener('preview:clock-change', () => { if(!writer.canWrite())requestWriter();else boundary(); });
   window.setInterval(() => { if (!loading && R.day() !== TODAY) boundary(); }, 30000);
   window.PreviewCore = {
     snapshot: snapshotState, beforeInteraction: boundary, addObservation, error: () => issue,
@@ -408,22 +409,19 @@
     retryStorage: () => reloadSaved(),
   };
   function requestWriter() {
-    if(!canLock){writerOwned=false;retryReload();showError(new Error('当前环境无法安全锁定本机记录，现为只读。可以导出备份；请从原网址在支持的浏览器中打开。'));return;}
-    if(writerOwned||writerPending)return;
-    writerPending=true;
-    navigator.locks.request(R.storageKey,{mode:'exclusive',ifAvailable:true},async lock=>{
-      writerPending=false;
-      if(!lock){retryReload();showError(new Error('另一个窗口正在使用这份记录，当前只读；离开那个窗口后在此重新读取。'));return;}
-      writerOwned=true;
-      reloadSaved();
-      await new Promise(resolve=>{releaseWriter=()=>{writerOwned=false;releaseWriter=null;resolve();notifyStatus();};});
-    }).catch(error=>{
-      writerPending=false;writerOwned=false;
-      if(error.name==='SecurityError'||error.name==='NotSupportedError'){canLock=false;retryReload();showError(new Error('当前环境不允许安全锁定本机记录，现为只读，原记录未覆盖。请导出备份，并从原网址在支持的浏览器中打开。'));}
-      else showError(error);
+    if(writer.frozen()){showError(new Error(writer.frozenReason()));return;}
+    if(!writer.supported()){retryReload();showError(new Error('当前环境无法安全锁定本机记录，现为只读。可以导出备份；请从原网址在支持的浏览器中打开。'));return;}
+    if(writer.canWrite()||writer.pending())return;
+    writer.acquire().then(result=>{
+      if(result==='acquired'){reloadSaved();return;}
+      retryReload();
+      if(result==='blocked')showError(new Error('另一个窗口正在使用这份记录，当前只读；离开那个窗口后在此重新读取。'));
+      else if(result==='frozen')showError(new Error(writer.frozenReason()));
+      else showError(new Error('当前环境不允许安全锁定本机记录，现为只读，原记录未覆盖。请导出备份，并从原网址在支持的浏览器中打开。'));
     });
   }
   const retryReload = reloadSaved;
-  reloadSaved = function(){if(!writerOwned&&!writerPending){requestWriter();return false;}return retryReload();};
+  reloadSaved = function(){if(!writer.canWrite()&&!writer.pending()){requestWriter();return false;}return retryReload();};
+  writer.subscribe(()=>notifyStatus());
   R.mountAuditTools(); requestWriter();
 })();

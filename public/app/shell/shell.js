@@ -167,6 +167,7 @@
   const kitContext = Object.freeze({
     navigate: hash => { window.location.hash = hash; },
     notifyStatusChange: renderStatus,
+    canWrite: () => window.CvpWriter.canWrite(),
   });
 
   function showRoute() {
@@ -206,7 +207,7 @@
     setTimeout(() => field.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
   });
 
-  window.CvpShell = Object.freeze({ exportBackup, parseBackup, saveBackup, isStandalone });
+  window.CvpShell = Object.freeze({ exportBackup, parseBackup, saveBackup, isStandalone, writer: window.CvpWriter });
   core.subscribe(renderStatus);
   window.addEventListener('hashchange', showRoute);
   showRoute();
