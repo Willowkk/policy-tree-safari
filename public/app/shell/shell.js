@@ -48,13 +48,20 @@
     return 'downloaded';
   }
 
+  // A display-only label must never take the Hub down with it: a kit that
+  // cannot describe itself simply shows no status line.
+  function kitSummary(kit) {
+    try { return kit.statusLabel ? kit.statusLabel() : ''; }
+    catch (_) { return ''; }
+  }
+
   function renderStatus() {
     if (home.hidden) return;
     const kits = registry.list().map(kit => ({
       name: kit.id === 'policy_tree' ? 'PolicyTree' : kit.name,
       href: registry.route(kit.id),
       icon: kit.icon,
-      summary: kit.statusLabel ? kit.statusLabel() : '',
+      summary: kitSummary(kit),
     }));
     dashboard.render({ writer: core.writerStatus(), kits });
   }
@@ -120,9 +127,15 @@
         ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机。'
         : `${written.join('、')} 已合并并保存到本机。`);
     } catch (error) {
-      const failed = entries[written.length]?.kit.name ?? '其余套件';
-      const settled = written.length ? `已保存 ${written.join('、')}，` : '没有套件被写入，';
-      dashboard.showMessage(`${failed} 恢复失败：${error.message}。${settled}请检查存储后重试。`, { error: true });
+      const failed = entries[written.length]?.kit.name ?? '剩余套件';
+      const remaining = entries.slice(written.length).map(({ kit }) => kit.name);
+      const settled = written.length
+        ? `已写入 ${written.join('、')}；未写入 ${remaining.join('、')}。`
+        : '没有套件被写入。';
+      dashboard.showMessage(
+        `${failed} 恢复失败：${error.message}。${settled}可在检查存储或写入锁后再次确认重试；已写入的套件按 ID 合并，不会重复计数。`,
+        { error: true },
+      );
     }
   }
 

@@ -132,6 +132,27 @@ test('a backup naming a kit this build does not ship is refused before anything 
   assert.throws(() => h.shell.parseBackup(envelope({ ghost: { version: 1 } })), /无法导入套件 ghost/);
 });
 
+test('a newer envelope version is refused before it can reach the review dialog', async () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 } }, { version: 5 })));
+  assert.equal(h.calls.reviews.length, 0);
+  assert.equal(tree.record.imports.length, 0, 'no dry run may start on an unsupported schema');
+  assert.equal(h.calls.messages.at(-1).error, true);
+  assert.match(h.calls.messages.at(-1).text, /备份格式或版本暂不支持/);
+});
+
+test('an unknown kit is refused through the UI path too, without a partial preview', async () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 }, ghost: { version: 1 } })));
+  assert.equal(h.calls.reviews.length, 0);
+  assert.equal(tree.record.imports.length, 0);
+  assert.equal(h.calls.messages.at(-1).text, '此版本无法导入套件 ghost。');
+  h.handlers().onConfirmImport();
+  assert.equal(tree.record.imports.length, 0);
+});
+
 test('a backup carrying two kits validates both and commits them in registration order', async () => {
   const tree = fakeKit('policy_tree');
   const notes = fakeKit('notes');
@@ -150,7 +171,7 @@ test('a backup carrying two kits validates both and commits them in registration
   assert.equal(h.calls.messages.at(-1).text, 'Policy Tree、notes 已合并并保存到本机。');
 });
 
-test('a commit that fails midway names what was already saved instead of claiming success', async () => {
+test('a commit that fails midway lists both the kits written and the kits left out', async () => {
   const tree = fakeKit('policy_tree');
   const flaky = fakeKit('notes', {
     validateAndImportData(data, options) {
@@ -158,14 +179,60 @@ test('a commit that fails midway names what was already saved instead of claimin
       return { nodes: 1, archives: 0, observations: 0, seats: 0 };
     },
   });
-  const h = harness({ kits: [tree.kit, flaky.kit] });
+  const review = fakeKit('review');
+  const h = harness({ kits: [tree.kit, flaky.kit, review.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({
+    policy_tree: { version: 3 }, notes: { version: 1 }, review: { version: 1 },
+  })));
+  h.handlers().onConfirmImport();
+
+  const message = h.calls.messages.at(-1);
+  assert.equal(message.error, true);
+  assert.match(message.text, /^notes 恢复失败：存储已满。/);
+  assert.match(message.text, /已写入 Policy Tree；未写入 notes、review。/);
+  assert.match(message.text, /再次确认重试/);
+  assert.match(message.text, /按 ID 合并，不会重复计数/);
+  assert.equal(review.record.imports.length, 1, 'later kits are not attempted after a failure');
+});
+
+test('the same review can be retried after storage recovers, and the retry is idempotent', async () => {
+  const tree = fakeKit('policy_tree');
+  let full = true;
+  const notes = fakeKit('notes', {
+    validateAndImportData(data, options) {
+      if (!options?.dryRun && full) throw new Error('存储已满');
+      return { nodes: 1, archives: 0, observations: 0, seats: 0 };
+    },
+  });
+  const h = harness({ kits: [tree.kit, notes.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 }, notes: { version: 1 } })));
+  h.handlers().onConfirmImport();
+  assert.equal(h.calls.messages.at(-1).error, true);
+
+  full = false;
+  h.handlers().onConfirmImport();
+  assert.equal(h.calls.messages.at(-1).text, 'Policy Tree、notes 已合并并保存到本机。');
+  assert.equal(h.calls.reviews.length, 1, 'retrying reuses the validated review rather than re-reading the file');
+  assert.equal(h.calls.reviewClears, 2, 'the first inspection and the successful commit each close the dialog');
+});
+
+test('a first-kit failure says nothing was written rather than implying a rollback', async () => {
+  const tree = fakeKit('policy_tree', {
+    validateAndImportData(data, options) {
+      if (!options?.dryRun) throw new Error('写入被拒绝');
+      return { nodes: 1, archives: 0, observations: 0, seats: 0 };
+    },
+  });
+  const notes = fakeKit('notes');
+  const h = harness({ kits: [tree.kit, notes.kit] });
   await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 }, notes: { version: 1 } })));
   h.handlers().onConfirmImport();
 
   const message = h.calls.messages.at(-1);
   assert.equal(message.error, true);
-  assert.match(message.text, /notes 恢复失败：存储已满/);
-  assert.match(message.text, /已保存 Policy Tree/);
+  assert.match(message.text, /Policy Tree 恢复失败：写入被拒绝。/);
+  assert.match(message.text, /没有套件被写入。/);
+  assert.equal(notes.record.imports.length, 1, 'notes only saw its dry run');
 });
 
 test('the hub is the landing route and a kit route swaps the whole document', () => {
@@ -231,6 +298,34 @@ test('a read-only window still browses kits but never runs the write boundary', 
   assert.equal(h.core.boundaries, 0);
   const last = h.calls.renders.at(-1);
   assert.equal(last.writer, 'readonly');
+});
+
+test('returning to the Hub repaints the card with the kit status as of that click', () => {
+  let label = '5 条国策';
+  const tree = fakeKit('policy_tree', { statusLabel: () => label });
+  const h = harness({ kits: [tree.kit] });
+  assert.equal(plain(h.calls.renders.at(-1).kits)[0].summary, '5 条国策');
+
+  h.go('#/kit/policy-tree');
+  const mounted = h.calls.renders.length;
+  label = '6 条国策 · 昨晚待确认';
+  assert.equal(h.calls.renders.length, mounted, 'a mounted kit does not repaint the hidden hub');
+
+  h.go('#/');
+  assert.equal(h.calls.renders.length, mounted + 1);
+  assert.equal(plain(h.calls.renders.at(-1).kits)[0].summary, '6 条国策 · 昨晚待确认');
+});
+
+test('a kit that cannot describe itself loses its status line, not the whole Hub', () => {
+  const broken = fakeKit('policy_tree', { statusLabel() { throw new Error('状态读取失败'); } });
+  const h = harness({ kits: [broken.kit] });
+  assert.equal(h.home.hidden, false);
+  const [card] = plain(h.calls.renders.at(-1).kits);
+  assert.equal(card.name, 'PolicyTree');
+  assert.equal(card.summary, '');
+  h.go('#/kit/policy-tree');
+  h.go('#/');
+  assert.equal(h.home.hidden, false, 'returning still works when the label throws');
 });
 
 test('status changes from the kit re-render the hub only while it is visible', () => {
