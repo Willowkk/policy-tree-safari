@@ -2,18 +2,18 @@
 
 [简体中文](README_CN.md) · [Product design](Design_EN.md) · [Open app](https://willowkk.github.io/policy-tree-safari/)
 
-A personal workbench PWA with no login and local storage. The Hub organizes entry points by kit, and currently ships one kit: **Policy Tree** (v0.5 core), where Capability, Vitality, and Presence organize policies and observations within one real parent-child tree. There is no automatic sync, account binding, system reminder, focus timer, or reservation scheduling.
+A personal workbench PWA with no login and local storage. The Hub organizes entry points by kit and currently ships two: **Policy Tree** (v0.5 core) and **Sacred Seats**. They keep separate records and separate backup keys while sharing one write lock. There is no automatic sync, account binding, system reminder, focus timer, or reservation scheduling.
 
 ## The Hub: CVP Kits
 
-Opening the app lands on the CVP Kits Hub: a two-column grid of kit cards with icon and name. Click a card to enter that kit; Policy Tree is currently the only one.
+Opening the app lands on the CVP Kits Hub: a two-column grid of kit cards with icon, name, and one status line. Click a card to enter that kit.
 
 - Kits register under a stable ID. `policy_tree` is Policy Tree's backup key, at route `#/kit/policy-tree`. Unrecognised addresses fall back to the Hub.
 - Under each card name sits one status line from the kit itself, such as "5 policies · last night pending". It is read-only and never triggers a write.
-- Only one kit is mounted at a time. Return from a kit with `[← HUB]`, the leftmost item in Policy Tree's bottom navigation.
+- Only one kit is mounted at a time. Return with `[← HUB]`, the leftmost bottom-nav item. Policy Tree keeps `[← HUB] 今日 · My Tree · 设置`; Sacred Seats has the return link only.
 - The Hub footer holds the **global backup**: export writes one CVP Kits JSON envelope (`envelope_version` 4) covering every registered kit; import validates everything, shows a summary, then asks you to confirm.
-- A backup carrying several kits is validated kit by kit; confirmation is offered only when all of them pass, then they are written in registration order. A mid-way write failure names what was saved instead of claiming overall success.
-- Older single-app `policy-tree-backup` v3 files still import, and upgrade to the Kits format on confirmation.
+- Restore is all-or-nothing: every target key is snapshotted first, and any failed write rolls all of them back. If the rollback itself fails, the workspace turns read-only and tells you to export immediately rather than pretending the restore worked.
+- Older single-app `policy-tree-backup` v3 files still import. If they carry seats, the review says "this backup contains N seats and will also import the Sacred Seats kit"; an empty seat list stays a plain single-kit restore. Without the seat kit installed, such a file is refused whole.
 - The write lock is inherited from Policy Tree: a read-only window can still export, but cannot import or confirm.
 
 ## The Policy Tree Kit
@@ -58,6 +58,12 @@ Comparison, linked policies, and follow-ups are optional. “Record a change” 
 - Record real outcomes manually. There is no timer, reservation start, or automatic detection. Missed tree maintenance does not reset seats; seat failure does not end policies.
 
 Unsubmitted drafts are not saved records; reload persistence of drafts is not a backup guarantee.
+
+## The Sacred Seats kit
+
+Its own key, `policy-tree:sacred-seat:v1`, uses the same v4 envelope and revision rules with a `sacred-seat-backup` v1 payload. The card reads "N seats" and appends " · N chains cleared" when a chain was reset.
+
+On the first launch after upgrading, seats that used to live inside the Policy Tree record are split out under the workspace lock: write the new key, read it back, then clear the old field, committed together. The Hub shows one notice when that happens; a read-only window skips the split without complaining.
 
 ## Settings: Complete JSON Backup and Restore
 
@@ -128,4 +134,4 @@ POLICY_TREE_BASE=/policy-tree-safari/ npm run preview
 
 The entry is [index.html](index.html), the kit shell is in [public/app/shell](public/app/shell/) (registry, Hub, backup envelope, routing), business modules are in [public/app](public/app/), and output is `dist/`. Use HTTP/HTTPS; double-clicking build files is not an installation method. GitHub Actions retains the original Pages address.
 
-The project passes **223/223** tests, 50 of which cover the kit shell: 6 for the registry contract, 12 for the Hub, 4 for kit registration and status, and 28 for routing and the import flow, including export honesty, multi-kit restore, failure reporting, and the iOS keyboard nudge. The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Section 13](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.
+The project passes **272/272** tests: 6 for the registry contract, 12 for the Hub, 31 for routing and import, 8 for the write lock, 8 for the multi-key commit, 7 for the seat domain, 6 for the A1 migration, 9 for the seat kit, and 3 for page structure. The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Sections 13 and 14](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.
