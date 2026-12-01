@@ -1,0 +1,299 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createDocument, dashboardRoot, element } from './helpers/dom.mjs';
+
+const app = new URL('../public/app/', import.meta.url);
+const source = name => readFileSync(new URL(name, app), 'utf8');
+const registrySource = source('shell/kit-registry.js');
+const envelopeSource = source('shell/master-envelope.js');
+const shellSource = source('shell/shell.js');
+
+const exportedAt = '2026-11-30T02:00:00.000Z';
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function envelope(payload, { at = exportedAt, version = 4 } = {}) {
+  return JSON.stringify({
+    envelope_version: version, app: 'cvp_kits_suite', exported_at: at,
+    active_kits: Object.keys(payload), payload,
+  });
+}
+
+function fakeKit(id, overrides = {}) {
+  const record = { mounts: [], unmounts: 0, imports: [], exports: 0 };
+  const kit = {
+    id,
+    name: id === 'policy_tree' ? 'Policy Tree' : id,
+    version: 'test',
+    exportData() { record.exports++; return { id, version: 1 }; },
+    validateAndImportData(data, options) {
+      record.imports.push({ data, options });
+      if (options?.dryRun) return { nodes: 5, archives: 2, observations: 3, seats: 1, notice: '旧数据已按未知保留。' };
+      return undefined;
+    },
+    mount(container, context) { record.mounts.push({ container, context }); },
+    unmount() { record.unmounts++; },
+    getStatusSummary: () => ({ nodes: 5 }),
+    ...overrides,
+  };
+  return { kit, record };
+}
+
+function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt } = {}) {
+  const home = dashboardRoot();
+  const heading = element('h1');
+  home.querySelector = selector => selector === 'h1' ? heading : null;
+  home.hidden = true;
+  const host = element('div');
+  const content = element('div');
+
+  const document = createDocument({
+    ids: { 'cvp-dashboard': home, 'cvp-kit-host': host, 'cvp-kit-content': content },
+  });
+
+  const calls = { renders: [], messages: [], reviews: [], reviewClears: 0 };
+  const dashboard = {
+    render(state) { calls.renders.push(state); },
+    showMessage(text, options) { calls.messages.push({ text, error: !!options?.error }); },
+    showImportReview(review) { calls.reviews.push(review); },
+    clearImportReview() { calls.reviewClears++; },
+  };
+
+  let handlers;
+  const core = {
+    status: writer, boundaries: 0, listeners: [],
+    writerStatus() { return core.status; },
+    beforeInteraction() { core.boundaries++; },
+    subscribe(listener) { core.listeners.push(listener); return () => {}; },
+  };
+  const runtime = { now: () => now, day: () => now.slice(0, 10) };
+  const history = { state: null, replaced: [], replaceState(state, title, url) { history.replaced.push(url); } };
+  const windowListeners = {};
+  const window = {
+    location: { hash },
+    CvpDashboard: { create(root, bound) { handlers = bound; return dashboard; } },
+    PreviewCore: core,
+    PreviewRuntime: runtime,
+    addEventListener(type, handler) { (windowListeners[type] ||= []).push(handler); },
+    scrollTo() { window.scrolled = (window.scrolled || 0) + 1; },
+  };
+  const navigator = { share: undefined, canShare: undefined };
+  const timers = [];
+  const url = { createObjectURL: () => 'blob:cvp-kits', revokeObjectURL() {} };
+
+  const context = vm.createContext({
+    window, document, history, navigator, File, URL: url,
+    setTimeout: handler => { timers.push(handler); return timers.length; },
+    JSON, Date, Object, Array, Error, Set, Map, TextEncoder, queueMicrotask,
+  });
+  vm.runInContext(registrySource, context);
+  for (const kit of kits) context.window.CvpKitRegistry.register(kit);
+  vm.runInContext(envelopeSource, context);
+  vm.runInContext(shellSource, context);
+
+  return {
+    home, host, content, heading, document, core, calls, history, timers, url, navigator,
+    shell: context.window.CvpShell,
+    dashboard: context.window.CvpDashboard,
+    handlers: () => handlers,
+    go(hash) {
+      window.location.hash = hash;
+      for (const handler of windowListeners.hashchange || []) handler({});
+    },
+    file(name, text) { return { name, size: new TextEncoder().encode(String(text)).byteLength, text: async () => text }; },
+  };
+}
+
+test('export writes one envelope per registered kit and stamps the run clock', () => {
+  const tree = fakeKit('policy_tree');
+  const notes = fakeKit('notes');
+  const h = harness({ kits: [tree.kit, notes.kit] });
+  const backup = JSON.parse(h.shell.exportBackup());
+  assert.equal(backup.envelope_version, 4);
+  assert.equal(backup.app, 'cvp_kits_suite');
+  assert.equal(backup.exported_at, exportedAt);
+  assert.deepEqual(backup.active_kits, ['policy_tree', 'notes']);
+  assert.deepEqual(plain(backup.payload.notes), { id: 'notes', version: 1 });
+  assert.equal(tree.record.exports + notes.record.exports, 2);
+});
+
+test('a single-kit envelope is accepted as-is and never reported as migrated', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const text = envelope({ policy_tree: { format: 'policy-tree-backup', version: 3 } });
+  const parsed = h.shell.parseBackup(text);
+  assert.equal(parsed.migrated, false);
+  assert.deepEqual(Object.keys(parsed.payload), ['policy_tree']);
+});
+
+test('a backup naming a kit this build does not ship is refused before anything is written', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  assert.throws(() => h.shell.parseBackup(envelope({ ghost: { version: 1 } })), /无法导入套件 ghost/);
+});
+
+test('restoring two kits at once is refused while the shell only commits one payload', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit, fakeKit('notes').kit] });
+  const text = envelope({ policy_tree: { version: 1 }, notes: { version: 1 } });
+  assert.throws(() => h.shell.parseBackup(text), /每次只能原子恢复一个套件/);
+});
+
+test('the hub is the landing route and a kit route swaps the whole document', () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  assert.equal(h.home.hidden, false);
+  assert.equal(h.host.hidden, true);
+  assert.equal(h.document.title, 'CVP Kits');
+  assert.equal(h.calls.renders.length, 1);
+  assert.deepEqual(plain(h.calls.renders[0].kits), [{ name: 'PolicyTree', href: '#/kit/policy-tree' }]);
+
+  h.go('#/kit/policy-tree');
+  assert.equal(h.home.hidden, true);
+  assert.equal(h.host.hidden, false);
+  assert.equal(h.document.title, 'Policy Tree · CVP Kits');
+  assert.equal(h.host.attributes['aria-label'], 'Policy Tree');
+  assert.equal(tree.record.mounts.length, 1);
+  assert.equal(tree.record.mounts[0].container, h.content);
+  assert.ok(h.host.focused);
+
+  h.go('#/');
+  assert.equal(tree.record.unmounts, 1);
+  assert.equal(h.home.hidden, false);
+  assert.equal(h.document.title, 'CVP Kits');
+  assert.ok(h.heading.focused);
+});
+
+test('re-entering the same kit route neither remounts nor refocuses', () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ hash: '#/kit/policy-tree', kits: [tree.kit] });
+  const focuses = h.host.focused;
+  h.go('#/kit/policy-tree');
+  assert.equal(tree.record.mounts.length, 1);
+  assert.equal(tree.record.unmounts, 0);
+  assert.equal(h.host.focused, focuses);
+});
+
+test('an unknown hash falls back to the hub without mounting anything', () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ hash: '#/kit/ghost', kits: [tree.kit] });
+  assert.deepEqual(h.history.replaced, ['#/']);
+  assert.equal(h.home.hidden, false);
+  assert.equal(tree.record.mounts.length, 0);
+});
+
+test('a write-capable window is asked to settle missed days before a kit mounts', () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  assert.equal(h.core.boundaries, 0);
+  h.go('#/kit/policy-tree');
+  assert.equal(h.core.boundaries, 1);
+  h.go('#/');
+  assert.equal(h.core.boundaries, 2, 'returning to the hub also settles the boundary');
+  h.go('#/kit/policy-tree');
+  assert.equal(h.core.boundaries, 3);
+});
+
+test('a read-only window still browses kits but never runs the write boundary', () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ writer: 'readonly', kits: [tree.kit] });
+  h.go('#/kit/policy-tree');
+  assert.equal(tree.record.mounts.length, 1);
+  assert.equal(h.core.boundaries, 0);
+  const last = h.calls.renders.at(-1);
+  assert.equal(last.writer, 'readonly');
+});
+
+test('status changes from the kit re-render the hub only while it is visible', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const before = h.calls.renders.length;
+  h.core.listeners[0]();
+  assert.equal(h.calls.renders.length, before + 1);
+  h.go('#/kit/policy-tree');
+  const mounted = h.calls.renders.length;
+  h.core.listeners[0]();
+  assert.equal(h.calls.renders.length, mounted);
+});
+
+test('a non-JSON file is rejected without touching the kit', async () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  await h.handlers().onImportFile(h.file('backup.txt', '{}'));
+  assert.equal(h.calls.messages.at(-1).text, '请选择 JSON 备份文件。');
+  assert.equal(h.calls.messages.at(-1).error, true);
+  assert.equal(tree.record.imports.length, 0);
+  assert.equal(h.calls.reviews.length, 0);
+});
+
+test('a valid backup is dry-run, summarised and only committed after confirmation', async () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { format: 'policy-tree-backup', version: 3 } })));
+  assert.equal(tree.record.imports.length, 1);
+  assert.equal(tree.record.imports[0].options.dryRun, true);
+  assert.equal(h.calls.reviews.length, 1);
+  assert.equal(h.calls.reviews[0].message, 'Policy Tree 备份已校验。');
+  assert.match(h.calls.reviews[0].details[0], /当前节点 5 · 过往轮次 2 · 成长观察 3 · 神圣座位 1/);
+  assert.equal(h.calls.reviews[0].details[1], '旧数据已按未知保留。');
+
+  h.handlers().onConfirmImport();
+  assert.equal(tree.record.imports.length, 2);
+  assert.equal(tree.record.imports[1].options, undefined);
+  assert.equal(h.calls.messages.at(-1).text, '备份已合并并保存到本机。');
+  assert.equal(h.calls.reviewClears, 2, 'a new inspection clears the stale review, then confirming closes it');
+});
+
+test('a kit that throws during the dry run leaves no pending import behind', async () => {
+  const tree = fakeKit('policy_tree', {
+    validateAndImportData() { throw new Error('备份版本不受支持。'); },
+  });
+  const h = harness({ kits: [tree.kit] });
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 } })));
+  assert.equal(h.calls.messages.at(-1).text, '备份版本不受支持。');
+  assert.equal(h.calls.messages.at(-1).error, true);
+  assert.equal(h.calls.reviews.length, 0);
+
+  h.handlers().onConfirmImport();
+  assert.equal(h.calls.messages.at(-1).text, '备份版本不受支持。');
+});
+
+test('confirming with nothing pending is a no-op, and cancel drops the review', async () => {
+  const tree = fakeKit('policy_tree');
+  const h = harness({ kits: [tree.kit] });
+  h.handlers().onConfirmImport();
+  assert.equal(tree.record.imports.length, 0);
+  assert.equal(h.calls.messages.length, 0);
+
+  await h.handlers().onImportFile(h.file('backup.json', envelope({ policy_tree: { version: 3 } })));
+  h.handlers().onCancelImport();
+  assert.equal(h.calls.reviewClears, 2);
+  assert.equal(h.calls.messages.at(-1).text, '');
+});
+
+test('a refusing host falls back to a dated JSON download', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const result = await h.shell.saveBackup('{"a":1}');
+  assert.equal(result, 'downloaded');
+  assert.equal(h.document.anchors.length, 1);
+  assert.equal(h.document.anchors[0].download, 'cvp-kits-2026-11-30.json');
+  assert.equal(h.document.anchors[0].href, 'blob:cvp-kits');
+  assert.equal(h.timers.length, 1);
+  h.timers[0]();
+});
+
+test('the share sheet is preferred, and cancelling it is not reported as a saved backup', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const shared = [];
+  h.navigator.canShare = () => true;
+  h.navigator.share = async payload => { shared.push(payload); };
+  assert.equal(await h.shell.saveBackup('{"a":1}'), 'shared');
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].files[0].name, 'cvp-kits-2026-11-30.json');
+  assert.equal(h.document.anchors.length, 0);
+
+  h.navigator.share = async () => {
+    const error = new Error('cancelled');
+    error.name = 'AbortError';
+    throw error;
+  };
+  assert.equal(await h.shell.saveBackup('{"a":1}'), 'cancelled');
+  assert.equal(h.document.anchors.length, 0, 'a cancelled share must not quietly download instead');
+});
