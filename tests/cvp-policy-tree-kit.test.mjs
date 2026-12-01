@@ -31,7 +31,8 @@ function kit(summary) {
 }
 
 const summary = (overrides = {}) => ({
-  activeNodesCount: 5, nightlyStatus: 'pending', dailyAllowanceLeft: 1, ...overrides,
+  activeNodesCount: 5, maxMaintainedRound: 12, nightlyStatus: 'pending',
+  needsNightlyConfirm: true, dailyAllowanceLeft: 1, ...overrides,
 });
 
 test('the kit registers itself under the backup key the legacy files already use', () => {
@@ -40,15 +41,20 @@ test('the kit registers itself under the backup key the legacy files already use
   assert.equal(policyKit.version, 'v0.5');
 });
 
-test('the Hub label counts active policies and states last night in two words', () => {
-  assert.equal(kit(summary()).kit.statusLabel(), '5 条国策 · 昨晚待确认');
-  assert.equal(kit(summary({ nightlyStatus: 'confirmed' })).kit.statusLabel(), '5 条国策 · 昨晚已确认');
-  assert.equal(kit(summary({ nightlyStatus: 'none' })).kit.statusLabel(), '5 条国策');
+test('the Hub row leads with what needs attention, then the ledger', () => {
+  const pending = kit(summary()).kit.statusLines();
+  assert.deepEqual({ ...pending }, { primary: '昨晚待确认', secondary: '进行中 5 条 · 最长 12 天', alert: true });
+
+  const allowed = kit(summary({ needsNightlyConfirm: false, nightlyStatus: 'confirmed', dailyAllowanceLeft: 1 })).kit.statusLines();
+  assert.deepEqual({ ...allowed }, { primary: '今日可点亮', secondary: '进行中 5 条 · 最长 12 天', alert: false });
+
+  const used = kit(summary({ needsNightlyConfirm: false, nightlyStatus: 'confirmed', dailyAllowanceLeft: 0 })).kit.statusLines();
+  assert.equal(used.primary, '今日已点亮');
 });
 
-test('an empty tree says so instead of reporting a nightly state that cannot exist', () => {
-  assert.equal(kit(summary({ activeNodesCount: 0 })).kit.statusLabel(), '还没有国策');
-  assert.equal(kit(summary({ activeNodesCount: 0, nightlyStatus: 'confirmed' })).kit.statusLabel(), '还没有国策');
+test('an empty tree offers today instead of reporting a nightly state that cannot exist', () => {
+  assert.deepEqual({ ...kit(summary({ activeNodesCount: 0 })).kit.statusLines() }, { primary: '还没有国策', secondary: '今日可点亮', alert: false });
+  assert.deepEqual({ ...kit(summary({ activeNodesCount: 0, needsNightlyConfirm: true })).kit.statusLines() }, { primary: '还没有国策', secondary: '今日可点亮', alert: false });
 });
 
 test('mounting moves the existing workspace instead of rebuilding it', () => {

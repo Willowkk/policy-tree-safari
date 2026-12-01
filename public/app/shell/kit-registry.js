@@ -11,7 +11,8 @@
    * @property {() => void} unmount Release view resources. The local data session may outlive the view.
    * @property {() => string} [storageKey] The localStorage key this kit owns, for atomic multi-kit commits.
    * @property {() => object} getStatusSummary Read the kit's latest status.
-   * @property {() => string} [statusLabel] One short line for the Hub card. Read-only; omit when there is nothing useful to say.
+   * @property {() => string} [statusLabel] One short line for the Hub row. Read-only; omit when there is nothing useful to say.
+   * @property {() => {primary: string, secondary?: string, alert?: boolean}} [statusLines] Two-line row summary; preferred over statusLabel.
    * @property {() => object} exportData Return the complete kit payload.
    * @property {(data: object, options?: {dryRun?: boolean}) => object|void} validateAndImportData
    * Validate or commit one payload. A dry run returns a summary without committing imported data.

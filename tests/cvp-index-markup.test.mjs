@@ -27,11 +27,14 @@ test('Policy Tree keeps three bottom entries now that settings live in the Hub',
   assert.ok(!html.includes('id="settings-view"'), 'the kit no longer renders its own settings page');
 });
 
-test('both kits ship an icon the Hub can render', () => {
+test('the Hub needs no per-kit icon, only the installed-app icons', () => {
   for (const source of ['%BASE_URL%cvp-kits-icon-192.png', '%BASE_URL%cvp-kits-apple-touch-icon.png']) {
     assert.ok(html.includes(source), source);
   }
-  for (const file of ['icon.svg', 'sacred-seat-icon.svg', 'manifest.webmanifest']) {
+  for (const file of ['cvp-kits-icon-192.png', 'cvp-kits-icon-512.png', 'cvp-kits-apple-touch-icon.png', 'manifest.webmanifest']) {
     assert.ok(existsSync(new URL('../public/' + file, import.meta.url)), 'missing asset: ' + file);
+  }
+  for (const gone of ['icon.svg', 'sacred-seat-icon.svg']) {
+    assert.ok(!existsSync(new URL('../public/' + gone, import.meta.url)), 'unused icon still shipped: ' + gone);
   }
 });

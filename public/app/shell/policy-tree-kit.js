@@ -8,7 +8,6 @@
   const PolicyTreeKit = {
     id: 'policy_tree',
     name: 'Policy Tree',
-    icon: 'icon.svg',
     version: 'v0.5',
     mount(container) {
       if (workspace.parentNode !== container) container.appendChild(workspace);
@@ -20,11 +19,16 @@
     },
     storageKey: () => window.PreviewRuntime.storageKey,
     getStatusSummary: () => core.getStatusSummary(),
-    statusLabel() {
+    // Two lines for the Hub row: what needs attention now, then the ledger.
+    statusLines() {
       const summary = core.getStatusSummary();
-      if (!summary.activeNodesCount) return '还没有国策';
-      const nightly = { pending: ' · 昨晚待确认', confirmed: ' · 昨晚已确认' }[summary.nightlyStatus] || '';
-      return `${summary.activeNodesCount} 条国策${nightly}`;
+      if (!summary.activeNodesCount) return { primary: '还没有国策', secondary: '今日可点亮', alert: false };
+      const primary = summary.needsNightlyConfirm ? '昨晚待确认' : summary.dailyAllowanceLeft ? '今日可点亮' : '今日已点亮';
+      return { primary, secondary: `进行中 ${summary.activeNodesCount} 条 · 最长 ${summary.maxMaintainedRound} 天`, alert: summary.needsNightlyConfirm };
+    },
+    statusLabel() {
+      const lines = this.statusLines();
+      return [lines.primary, lines.secondary].filter(Boolean).join(' · ');
     },
     exportData: () => core.exportData(),
     validateAndImportData(data, { dryRun = false } = {}) {

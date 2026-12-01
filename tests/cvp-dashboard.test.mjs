@@ -22,8 +22,8 @@ function harness() {
 }
 
 const kits = [
-  { name: 'PolicyTree', href: '#/kit/policy-tree', icon: 'icon.svg', summary: '5 条国策 · 昨晚待确认' },
-  { name: 'Notes', href: '#/kit/notes', summary: '' },
+  { name: 'PolicyTree', href: '#/kit/policy-tree', primary: '昨晚待确认', secondary: '进行中 3 条 · 最长 12 天', alert: true },
+  { name: 'Notes', href: '#/kit/notes', primary: '还没有笔记', secondary: '', alert: false },
 ];
 
 test('the hub template only ever exposes handles the dashboard actually binds', () => {
@@ -55,36 +55,34 @@ test('writes are gated by the writer lock, and export survives a read-only windo
   assert.equal(h.field('confirm').disabled, false);
 });
 
-test('each kit becomes one link, using its icon or a letter when the kit ships none', () => {
+test('each kit becomes one full-width navigation row with no icon box', () => {
   const h = harness();
   h.dashboard.render({ writer: 'primary', kits });
   const [tree, notes] = h.field('kits').children;
+  assert.equal(tree.tagName, 'A');
+  assert.equal(tree.className, 'cvpd-row');
   assert.equal(tree.href, '#/kit/policy-tree');
-  assert.equal(tree.className, 'cvpd-kit');
-  const [icon, label] = tree.children;
-  assert.equal(icon.tagName, 'IMG');
-  assert.equal(icon.src, 'icon.svg');
-  assert.equal(icon.alt, '');
-  assert.equal(icon.width, 80);
-  assert.equal(label.textContent, 'PolicyTree');
+  assert.equal(tree.children.length, 2, 'content plus chevron, nothing else');
 
-  const [letter, noteLabel, noteSummary] = notes.children;
-  assert.equal(letter.tagName, 'SPAN');
-  assert.equal(letter.textContent, 'N');
-  assert.equal(letter.attributes['aria-hidden'], 'true');
-  assert.equal(noteLabel.textContent, 'Notes');
-  assert.equal(noteSummary, undefined, 'a kit with an empty summary shows no second line');
+  const [main, chevron] = tree.children;
+  const [title, status] = main.children;
+  assert.equal(title.textContent, 'PolicyTree');
+  assert.equal(status.textContent, '昨晚待确认 · 进行中 3 条 · 最长 12 天');
+  assert.equal(chevron.textContent, '›');
+  assert.equal(chevron.attributes['aria-hidden'], 'true');
+
+  const [noteMain] = notes.children;
+  assert.equal(noteMain.children[1].textContent, '还没有笔记', 'an empty secondary line is not padded with a separator');
+  assert.ok(h.field('kits').children.every(row => row.tagName === 'A'), 'the icon grid is gone');
 });
 
-test('a kit status label rides along under the card name and never becomes a button', () => {
+test('a status that needs attention is flagged, without turning the row into a button', () => {
   const h = harness();
   h.dashboard.render({ writer: 'primary', kits });
-  const [icon, label, summary] = h.field('kits').children[0].children;
-  assert.equal(icon.tagName, 'IMG');
-  assert.equal(label.textContent, 'PolicyTree');
-  assert.equal(summary.tagName, 'SMALL');
-  assert.equal(summary.className, 'cvpd-kit-summary');
-  assert.equal(summary.textContent, '5 条国策 · 昨晚待确认');
+  const status = h.field('kits').children[0].children[0].children[1];
+  assert.equal(status.className, 'cvpd-row-status is-alert');
+  const quiet = h.field('kits').children[1].children[0].children[1];
+  assert.equal(quiet.className, 'cvpd-row-status');
 });
 
 test('an empty registry renders a plain note instead of an empty grid', () => {

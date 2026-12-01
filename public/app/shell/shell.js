@@ -65,10 +65,18 @@
   }
 
   // A display-only label must never take the Hub down with it: a kit that
-  // cannot describe itself simply shows no status line.
+  // cannot describe itself simply shows an empty row line.
   function kitSummary(kit) {
-    try { return kit.statusLabel ? kit.statusLabel() : ''; }
-    catch (_) { return ''; }
+    try {
+      if (typeof kit.statusLines === 'function') {
+        const lines = kit.statusLines() || {};
+        return { primary: lines.primary || '', secondary: lines.secondary || '', alert: !!lines.alert };
+      }
+      const label = kit.statusLabel ? kit.statusLabel() : '';
+      return { primary: label, secondary: '', alert: false };
+    } catch (_) {
+      return { primary: '', secondary: '', alert: false };
+    }
   }
 
   function renderStatus() {
@@ -76,8 +84,7 @@
     const kits = registry.list().map(kit => ({
       name: kit.id === 'policy_tree' ? 'PolicyTree' : kit.name,
       href: registry.route(kit.id),
-      icon: kit.icon,
-      summary: kitSummary(kit),
+      ...kitSummary(kit),
     }));
     dashboard.render({ writer: core.writerStatus(), kits });
   }

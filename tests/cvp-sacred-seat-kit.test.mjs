@@ -44,19 +44,19 @@ test('the kit registers under the snake_case backup key and its own route', () =
   assert.equal(h.registry.route(h.kit.id), '#/kit/sacred-seat');
 });
 
-test('an empty seat list says so, and a populated one counts', () => {
+test('an empty seat list says so, and a populated one counts with its top chain', () => {
   const h = harness();
-  assert.equal(h.kit.statusLabel(), '还没有座位');
-  h.kit.validateAndImportData(payload([seat('a'), seat('b')]));
-  assert.equal(h.kit.statusLabel(), '2 个座位');
+  assert.deepEqual({ ...h.kit.statusLines() }, { primary: '还没有座位', secondary: '', alert: false });
+  h.kit.validateAndImportData(payload([seat('a', { main: { count: 7, generation: 1 } }), seat('b')]));
+  assert.deepEqual({ ...h.kit.statusLines() }, { primary: '2 个座位', secondary: '主链最高 #7', alert: false });
 });
 
-test('a cleared chain is named on the card without changing the count', () => {
+test('a cleared chain is named on the row without changing the count', () => {
   const h = harness();
   h.kit.validateAndImportData(payload([
     seat('a', { main: { count: 0, generation: 2 }, records: [{ id: 'r1', at: '2026-11-01T02:00:00.000Z', type: 'failed', chain: 'main', generation: 1, task: '', note: '' }] }),
   ]));
-  assert.equal(h.kit.statusLabel(), '1 个座位 · 1 条链已清零');
+  assert.deepEqual({ ...h.kit.statusLines() }, { primary: '1 个座位', secondary: '主链最高 #0 · 1 条链已清零', alert: true });
 });
 
 test('export returns a standalone payload, never the live array', () => {
@@ -65,7 +65,7 @@ test('export returns a standalone payload, never the live array', () => {
   const data = h.kit.exportData();
   assert.deepEqual({ format: data.format, version: data.version }, { format: 'sacred-seat-backup', version: 1 });
   data.seats[0].name = '改坏了';
-  assert.equal(h.kit.statusLabel(), '1 个座位');
+  assert.equal(h.kit.statusLines().primary, '1 个座位');
   assert.equal(h.kit.exportData().seats[0].name, 'a');
 });
 
@@ -116,5 +116,5 @@ test('an existing local record is read back through the envelope codec', () => {
   h.kit.validateAndImportData(payload([seat('a')]));
   const raw = h.values.get('policy-tree:sacred-seat:v1');
   const reopened = harness({ stored: raw });
-  assert.equal(reopened.kit.statusLabel(), '1 个座位');
+  assert.equal(reopened.kit.statusLines().primary, '1 个座位');
 });

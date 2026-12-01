@@ -108,7 +108,6 @@
   const SacredSeatKit = {
     id: 'sacred_seat',
     name: '神圣座位',
-    icon: 'sacred-seat-icon.svg',
     version: 'v1',
     mount,
     unmount,
@@ -124,13 +123,22 @@
       const list = current();
       return { seats: list.length, violatedChains: list.reduce((total, seat) => total + Seats.violatedChains(seat), 0) };
     },
-    statusLabel() {
+    statusLines() {
       try {
         const list = current();
-        if (!list.length) return '还没有座位';
+        if (!list.length) return { primary: '还没有座位', secondary: '', alert: false };
+        const highest = Math.max(...list.map(seat => seat.main.count));
         const violated = list.reduce((total, seat) => total + Seats.violatedChains(seat), 0);
-        return `${list.length} 个座位${violated ? ` · ${violated} 条链已清零` : ''}`;
-      } catch (_) { return ''; }
+        return {
+          primary: `${list.length} 个座位`,
+          secondary: `主链最高 #${highest}${violated ? ` · ${violated} 条链已清零` : ''}`,
+          alert: violated > 0,
+        };
+      } catch (_) { return { primary: '', secondary: '', alert: false }; }
+    },
+    statusLabel() {
+      const lines = this.statusLines();
+      return [lines.primary, lines.secondary].filter(Boolean).join(' · ');
     },
     exportData() {
       return { format: Seats.FORMAT, version: Seats.VERSION, seats: window.CvpValues.clone(current()) };

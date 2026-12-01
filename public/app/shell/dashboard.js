@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  function create(root, { onExport, onImportFile, onConfirmImport, onCancelImport }) {
+  function create(root, { onExport, onImportFile, onConfirmImport, onCancelImport, onCheckUpdate }) {
     root.classList.add('cvp-dashboard');
     root.innerHTML = `
       <div class="cvpd-console">
@@ -11,19 +11,20 @@
 
         <p class="cvpd-notice" data-cvp="notice" role="status" hidden></p>
 
-        <nav class="cvpd-grid" aria-label="套件" data-cvp="kits"></nav>
+        <nav class="cvpd-list" aria-label="套件" data-cvp="kits"></nav>
 
-        <footer class="cvpd-tray" aria-label="备份">
+        <section class="cvpd-group" aria-labelledby="cvpd-group-title">
+          <h2 class="cvpd-group-title" id="cvpd-group-title">数据与更新</h2>
+          <div class="cvpd-group-card">
+            <button type="button" class="cvpd-set-row" data-cvp="export" disabled><span>导出全局 JSON</span><span class="cvpd-chevron" aria-hidden="true">›</span></button>
+            <button type="button" class="cvpd-set-row" data-cvp="import" disabled><span>导入备份</span><span class="cvpd-chevron" aria-hidden="true">›</span></button>
+            <button type="button" class="cvpd-set-row" data-cvp="update"><span>检查更新</span><span class="cvpd-chevron" aria-hidden="true">›</span></button>
+            <input type="file" accept="application/json,.json" data-cvp="file" hidden>
+          </div>
           <p class="cvpd-message" data-cvp="message" role="status" hidden></p>
           <p class="cvpd-update" data-cvp="updateStatus" role="status" hidden></p>
           <p class="cvpd-note">数据仅保存在本机。备份包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>
-          <div class="cvpd-actions">
-            <button type="button" data-cvp="export" disabled>导出全局 JSON</button>
-            <button type="button" data-cvp="import" disabled>导入备份</button>
-            <button type="button" data-cvp="update">检查更新</button>
-            <input type="file" accept="application/json,.json" data-cvp="file" hidden>
-          </div>
-        </footer>
+        </section>
 
         <dialog class="cvpd-dialog" data-cvp="review" aria-labelledby="cvpd-review-heading">
           <h2 id="cvpd-review-heading">确认导入备份</h2>
@@ -76,33 +77,27 @@
         field.kits.replaceChildren(empty);
         return;
       }
-      const links = kits.map(({ name, href, icon, summary }) => {
-        const link = document.createElement('a');
-        link.className = 'cvpd-kit';
-        link.href = href;
-        const symbol = document.createElement(icon ? 'img' : 'span');
-        symbol.className = 'cvpd-kit-icon';
-        if (icon) {
-          symbol.src = icon;
-          symbol.alt = '';
-          symbol.width = 80;
-          symbol.height = 80;
-        } else {
-          symbol.textContent = name[0];
-          symbol.setAttribute('aria-hidden', 'true');
-        }
-        const label = document.createElement('span');
-        label.textContent = name;
-        link.append(symbol, label);
-        if (summary) {
-          const note = document.createElement('small');
-          note.className = 'cvpd-kit-summary';
-          note.textContent = summary;
-          link.append(note);
-        }
-        return link;
+      const rows = kits.map(({ name, href, primary, secondary, alert }) => {
+        const row = document.createElement('a');
+        row.className = 'cvpd-row';
+        row.href = href;
+        const main = document.createElement('span');
+        main.className = 'cvpd-row-main';
+        const title = document.createElement('span');
+        title.className = 'cvpd-row-title';
+        title.textContent = name;
+        const status = document.createElement('span');
+        status.className = alert ? 'cvpd-row-status is-alert' : 'cvpd-row-status';
+        status.textContent = [primary, secondary].filter(Boolean).join(' · ');
+        main.append(title, status);
+        const chevron = document.createElement('span');
+        chevron.className = 'cvpd-chevron';
+        chevron.textContent = '›';
+        chevron.setAttribute('aria-hidden', 'true');
+        row.append(main, chevron);
+        return row;
       });
-      field.kits.replaceChildren(...links);
+      field.kits.replaceChildren(...rows);
     }
 
     function showImportReview({ message, details = [] }) {
