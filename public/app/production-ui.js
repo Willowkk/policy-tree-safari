@@ -9,8 +9,8 @@ let composeDirection='ability',composeLinks=[],composeThread=null,composePreviou
 let pickerDraft=[];
 const policyTreeWorkspace=document.getElementById('policy-tree-workspace')??document.body;
 const $=id=>policyTreeWorkspace.querySelector('#'+CSS.escape(id));
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid=()=>typeof crypto.randomUUID==='function'?crypto.randomUUID():'record-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+const esc=window.CvpText.escape;
+const uid=()=>window.CvpIds.create('record');
 function dateLabel(value,year=false){const [y,m,d]=value.slice(0,10).split('-').map(Number);return `${year?y+' 年 ':''}${m} 月 ${d} 日`;}
 function snapshot(node){return JSON.parse(JSON.stringify(node));}
 function tabs(target,values,current,action){$(target).innerHTML=values.map(value=>`<button type="button" role="tab" aria-selected="${value===current}" data-action="${action}" data-value="${value}">${value==='all'?'全部':names[value]}</button>`).join('');}

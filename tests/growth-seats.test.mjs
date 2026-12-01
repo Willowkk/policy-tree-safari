@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { load } from './helpers/scripts.mjs';
 
 const source = readFileSync(new URL('../public/app/preview-seats.js', import.meta.url), 'utf8');
 const backupSource = readFileSync(new URL('../public/app/preview-backup.js', import.meta.url), 'utf8');
@@ -20,8 +21,7 @@ function harness() {
     crypto: { randomUUID: () => `generated-${++nextId}` },
     document: { getElementById: () => null, createElement: () => ({}), head: { appendChild() {} } },
   });
-  vm.runInContext(backupSource, context);
-  vm.runInContext(source, context);
+  load(context, ['preview-backup.js', 'preview-seats.js']);
   const api = context.window.PreviewSeats;
   api.init({
     root, toast: message => notifications.push(message), now: () => clock,

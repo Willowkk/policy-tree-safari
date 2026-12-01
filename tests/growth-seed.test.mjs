@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { load } from './helpers/scripts.mjs';
 
 const context = vm.createContext({ window: {}, JSON, Object, Error, Array });
-vm.runInContext(readFileSync(new URL('../public/app/preview-seed.js', import.meta.url), 'utf8'), context);
+load(context, ['preview-seed.js']);
 const Seed = context.window.PreviewSeed;
 const clone = value => JSON.parse(JSON.stringify(value));
 function example() {

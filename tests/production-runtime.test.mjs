@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { load } from './helpers/scripts.mjs';
 
 test('production URL parameters never select a preview store or a simulated clock', () => {
   const at = '2026-10-26T05:10:00.000Z';
@@ -16,7 +17,7 @@ test('production URL parameters never select a preview store or a simulated cloc
 
 test('production JSON has the stable app format and restores every persisted collection', () => {
   const context = vm.createContext({ window: {}, Date, Intl, JSON, TextEncoder, Map, Set, Error });
-  vm.runInContext(readFileSync(new URL('../public/app/preview-backup.js', import.meta.url), 'utf8'), context);
+  load(context, ['preview-backup.js']);
   const B = context.window.PreviewBackup;
   const legacy = B.parse(readFileSync(new URL('./fixtures/growth-audit/after-missed-maintenance.json', import.meta.url), 'utf8'));
   const content = B.serialize(legacy), raw = JSON.parse(content), restored = B.parse(content);

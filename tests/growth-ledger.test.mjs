@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { load } from './helpers/scripts.mjs';
 
 const context = vm.createContext({ window: {}, Date, Intl, TextEncoder });
-vm.runInContext(readFileSync(new URL('../public/app/preview-ledger.js', import.meta.url), 'utf8'), context);
+load(context, ['preview-ledger.js']);
 const ledger = context.window.PreviewLedger;
 const plain = value => JSON.parse(JSON.stringify(value));
 const copy = plain;
@@ -263,7 +264,7 @@ test('a stale active copy of a closed round is rejected instead of resurrected',
 });
 
 test('settled archives and closed markers survive the actual preview JSON backup contract', () => {
-  vm.runInContext(readFileSync(new URL('../public/app/preview-backup.js', import.meta.url), 'utf8'), context);
+  load(context, ['preview-backup.js']);
   const input = {
     date: '2026-10-25', nodes: [node('integration', '2026-10-23', ['2026-10-23', '2026-10-24'])],
     archived: [], observations: [], seats: [], library: [], treeHistory: [],

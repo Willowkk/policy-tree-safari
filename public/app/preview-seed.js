@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const collections = ['nodes', 'archived', 'library', 'observations', 'seats', 'treeHistory', 'closedRounds'];
-  const copy = value => JSON.parse(JSON.stringify(value));
+  const copy = window.CvpValues.clone;
   function stateCopy(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('预览数据格式无效。');
     let state;

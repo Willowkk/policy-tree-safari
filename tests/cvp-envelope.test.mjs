@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { emptyState } from '../src/lib/policy/domain.ts';
+import { load } from './helpers/scripts.mjs';
 
 const key = 'policy-tree:local:v1';
 const beforeMidnight = '2026-10-26T04:00:00.000Z';
@@ -13,9 +14,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 function setup() {
   const context = vm.createContext({ window: {}, Date, Intl, JSON, TextEncoder, Set, Map, Error });
-  for (const file of ['preview-ledger.js', 'preview-backup.js', 'preview-store.js', 'production-migration.js', 'shell/master-envelope.js']) {
-    vm.runInContext(readFileSync(new URL(file, app), 'utf8'), context);
-  }
+  load(context, ['preview-ledger.js', 'preview-backup.js', 'preview-store.js', 'production-migration.js', 'shell/master-envelope.js']);
   const { PreviewBackup: backup, PreviewLedger: ledger, PreviewMigration: migration, PreviewStore: store, CvpMasterEnvelope: master } = context.window;
   let writable = false;
   let quotaExceeded = false;

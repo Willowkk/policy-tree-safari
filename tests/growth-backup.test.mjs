@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { load } from './helpers/scripts.mjs';
 
 const scripts = new URL('../public/app/', import.meta.url);
 function api() {
   const context = { window: {}, TextEncoder, Date, Intl, Set, Map, JSON, Error };
   vm.createContext(context);
-  for (const name of ['preview-ledger.js', 'preview-backup.js']) vm.runInContext(fs.readFileSync(new URL(name, scripts), 'utf8'), context);
+  load(context, ['preview-ledger.js', 'preview-backup.js']);
   return { B: context.window.PreviewBackup, L: context.window.PreviewLedger };
 }
 const plain = value => JSON.parse(JSON.stringify(value));

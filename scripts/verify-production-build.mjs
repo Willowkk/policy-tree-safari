@@ -15,6 +15,7 @@ const base = constant('BASE'), precache = constant('PRECACHE'), release = consta
 assert.ok(base.startsWith('/') && base.endsWith('/'), 'Canonical deployment base');
 const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
 const expected = [
+  'shared/text.js', 'shared/values.js', 'shared/ids.js', 'shared/clock.js',
   'preview-ledger.js', 'production-runtime.js', 'preview-store.js', 'preview-seed.js', 'preview-backup.js',
   'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'preview-core.js',
   'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',

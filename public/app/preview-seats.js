@@ -1,9 +1,9 @@
 /* Independent local preview. Manual records only; no timers or reservation sessions. */
 (function () {
   'use strict';
-  const copy = value => JSON.parse(JSON.stringify(value));
-  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const identifier = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'seat-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  const copy = window.CvpValues.clone;
+  const escape = window.CvpText.escape;
+  const identifier = () => window.CvpIds.create('seat');
   const chainNames = { main: '主链', aux: '预约链' };
   const recordNames = { completed: '完成', reservation_success: '预约成功', allowed: '允许判例', failed: '违规', edited: '修改规则', reserved: '历史预约', started: '历史开始' };
   let root = null, notify = () => {}, clock = () => new Date().toISOString(), persist = () => true;
