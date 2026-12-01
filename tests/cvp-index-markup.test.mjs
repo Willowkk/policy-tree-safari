@@ -34,7 +34,7 @@ test('the Hub needs no per-kit icon, only the installed-app icons', () => {
   for (const file of ['cvp-kits-icon-192.png', 'cvp-kits-icon-512.png', 'cvp-kits-apple-touch-icon.png', 'manifest.webmanifest']) {
     assert.ok(existsSync(new URL('../public/' + file, import.meta.url)), 'missing asset: ' + file);
   }
-  for (const gone of ['icon.svg', 'sacred-seat-icon.svg']) {
+  for (const gone of ['icon.svg', 'sacred-seat-icon.svg', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
     assert.ok(!existsSync(new URL('../public/' + gone, import.meta.url)), 'unused icon still shipped: ' + gone);
   }
 });

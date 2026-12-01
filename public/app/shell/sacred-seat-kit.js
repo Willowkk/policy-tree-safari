@@ -129,9 +129,14 @@
         if (!list.length) return { primary: '还没有座位', secondary: '', alert: false };
         const highest = Math.max(...list.map(seat => seat.main.count));
         const violated = list.reduce((total, seat) => total + Seats.violatedChains(seat), 0);
+        // A top count of zero is not a record worth reporting; say nothing about
+        // it and keep the row to the seat count plus any cleared chain.
+        const detail = [];
+        if (highest > 0) detail.push(`主链最高 #${highest}`);
+        if (violated) detail.push(`${violated} 条链已清零`);
         return {
           primary: `${list.length} 个座位`,
-          secondary: `主链最高 #${highest}${violated ? ` · ${violated} 条链已清零` : ''}`,
+          secondary: detail.join(' · '),
           alert: violated > 0,
         };
       } catch (_) { return { primary: '', secondary: '', alert: false }; }

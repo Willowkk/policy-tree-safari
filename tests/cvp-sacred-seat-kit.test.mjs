@@ -51,12 +51,18 @@ test('an empty seat list says so, and a populated one counts with its top chain'
   assert.deepEqual({ ...h.kit.statusLines() }, { primary: '2 个座位', secondary: '主链最高 #7', alert: false });
 });
 
+test('a top count of zero is left unsaid instead of reported as #0', () => {
+  const h = harness();
+  h.kit.validateAndImportData(payload([seat('a', { main: { count: 0, generation: 1 } })]));
+  assert.deepEqual({ ...h.kit.statusLines() }, { primary: '1 个座位', secondary: '', alert: false });
+});
+
 test('a cleared chain is named on the row without changing the count', () => {
   const h = harness();
   h.kit.validateAndImportData(payload([
     seat('a', { main: { count: 0, generation: 2 }, records: [{ id: 'r1', at: '2026-11-01T02:00:00.000Z', type: 'failed', chain: 'main', generation: 1, task: '', note: '' }] }),
   ]));
-  assert.deepEqual({ ...h.kit.statusLines() }, { primary: '1 个座位', secondary: '主链最高 #0 · 1 条链已清零', alert: true });
+  assert.deepEqual({ ...h.kit.statusLines() }, { primary: '1 个座位', secondary: '1 条链已清零', alert: true });
 });
 
 test('export returns a standalone payload, never the live array', () => {
