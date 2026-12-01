@@ -34,11 +34,11 @@
     notifyStatus();
   }
   function clearError() { $('preview-save-error').hidden = true; issue = null; }
-  function applyState(next, replaceSeats = false, preserveDrafts = false) {
+  // Seats belong to their own kit now; this view never reads or renders them.
+  function applyState(next) {
     lastState = clone(next); backupExtras = clone(next);
     nodes.splice(0, nodes.length, ...clone(next.nodes)); archived.splice(0, archived.length, ...clone(next.archived)); observations.splice(0, observations.length, ...clone(next.observations));
     library.splice(0, library.length, ...clone(next.library)); treeHistory.splice(0, treeHistory.length, ...clone(next.treeHistory)); maintenance = clone(next.maintenance);
-    if (replaceSeats) window.PreviewSeats.replace(next.seats, { preserveDrafts });
     if (!nodes.some(node => node.id === selectedNode)) selectedNode = null;
   }
   function snapshotState() { return clone(lastState || { date: TODAY, nodes: [], archived: [], observations: [], seats: [], library: [], treeHistory: [], closedRounds: [], maintenance: { confirmedThrough: '', lastSubmittedOn: null, activationDates: [] } }); }
@@ -52,8 +52,8 @@
     if(!writer.canWrite()){showError(new Error(writer.supported()?'另一个窗口正在使用这份记录，当前暂停写入；关闭或离开那个窗口后重试。':'当前环境无法安全锁定本机记录，已暂停写入以保护历史。可以导出备份；请从原网址在支持的浏览器中打开。'));return false;}
     const result = store.transact((state,at,previous)=>{const next=transform(state,at,previous)||state;return options.readOnly?next:S.changed(next);}, { settleFirst: options.settleFirst !== false });
     if (!result.ok) { if(result.settled&&result.state){applyState(result.state);renderAll();announceSettled(result.previous,result.state);} showError(result.error); return false; }
-    const visibleChanged = JSON.stringify([lastState?.date,lastState?.nodes,lastState?.archived,lastState?.observations,lastState?.library,lastState?.treeHistory,lastState?.seats]) !== JSON.stringify([result.state.date,result.state.nodes,result.state.archived,result.state.observations,result.state.library,result.state.treeHistory,result.state.seats]);
-    applyState(result.state, !!options.replaceSeats); readableState = true; clearError();
+    const visibleChanged = JSON.stringify([lastState?.date,lastState?.nodes,lastState?.archived,lastState?.observations,lastState?.library,lastState?.treeHistory]) !== JSON.stringify([result.state.date,result.state.nodes,result.state.archived,result.state.observations,result.state.library,result.state.treeHistory]);
+    applyState(result.state); readableState = true; clearError();
     // Reading/settling an unchanged tree must not replace a summary before its native toggle.
     if (!options.readOnly || visibleChanged) renderAll(!!options.center);
     if (options.announce !== false) announceSettled(result.previous, result.state);
@@ -74,17 +74,9 @@
     let maxMaintainedRound = 0;
     for (const node of [...nodes, ...archived]) maxMaintainedRound = Math.max(maxMaintainedRound, node.days);
 
-    const seats = (lastState?.seats || []).map(seat => {
-      const violated = chain => seat[chain].count === 0 && seat.records.some(record =>
-        record.type === 'failed' && record.chain === chain && record.generation === seat[chain].generation - 1);
-      return { name: seat.name, mainGeneration: seat.main.generation, auxGeneration: seat.aux.generation,
-        mainViolated: violated('main'), auxViolated: violated('aux') };
-    });
-    const violated = seats.filter(seat => seat.mainViolated || seat.auxViolated).length;
     return {
       nightlyStatus: nightly, needsNightlyConfirm: nightly === 'pending', dailyAllowanceLeft: usedToday(lastState, day) ? 0 : 1,
       activeNodesCount: nodes.length, maxMaintainedRound, pillars,
-      seatsSummary: { total: seats.length, healthy: seats.length - violated, violated, seats },
     };
   }
   function writerStatus() {
@@ -224,7 +216,7 @@
         const pristine = S.isPristine(lastState);
         pendingImport = { incoming, migrated: backup?.migrated };
         const review = $('core-import-review'); review.hidden = false;
-        review.innerHTML = `<p>文件已校验：当前节点 ${incoming.nodes.length} 个，过往轮次 ${incoming.archived.length} 个，成长观察 ${incoming.observations.length} 条，神圣座位 ${incoming.seats.length} 个。</p><p>合并新增记录；当前内容保留本机版本，已结束轮次不会复活。若备份也已漏维护，会先结算归档。</p>${pristine?'<label class="core-compact" style="display:flex;gap:10px;align-items:flex-start"><input id="core-import-empty" type="checkbox" checked> 替换未使用示例，在空白空间恢复备份</label>':''}<p class="core-compact">导入成功后会关闭当前未保存的编辑草稿。</p>${backup?.migrated ? '<p>确认后将迁移到 CVP Kits。</p>' : ''}${incoming.importNotice ? `<p>${esc(incoming.importNotice)}</p>` : ''}<div class="core-actions"><button type="button" class="primary" data-core-action="confirm-import">确认导入</button><button type="button" class="text" data-core-action="cancel-import">取消</button></div>`;
+        review.innerHTML = `<p>文件已校验：当前节点 ${incoming.nodes.length} 个，过往轮次 ${incoming.archived.length} 个，成长观察 ${incoming.observations.length} 条。</p><p>合并新增记录；当前内容保留本机版本，已结束轮次不会复活。若备份也已漏维护，会先结算归档。</p>${pristine?'<label class="core-compact" style="display:flex;gap:10px;align-items:flex-start"><input id="core-import-empty" type="checkbox" checked> 替换未使用示例，在空白空间恢复备份</label>':''}<p class="core-compact">导入成功后会关闭当前未保存的编辑草稿。</p>${backup?.migrated ? '<p>确认后将迁移到 CVP Kits。</p>' : ''}${incoming.importNotice ? `<p>${esc(incoming.importNotice)}</p>` : ''}<div class="core-actions"><button type="button" class="primary" data-core-action="confirm-import">确认导入</button><button type="button" class="text" data-core-action="cancel-import">取消</button></div>`;
       } catch (error) { if (request === importRequest) $('core-backup-error').textContent = error.message; }
     });
   }
@@ -262,7 +254,7 @@
   }
   function importData(data, options = {}) {
     const incoming = B.validate(data);
-    const saved = commit((state, at) => mergeImport(state, incoming, at, options.emptyRestore), { replaceSeats: true, center: true });
+    const saved = commit((state, at) => mergeImport(state, incoming, at, options.emptyRestore), { center: true });
     if (!saved) throw issue || new Error('导入尚未保存。');
     pendingImport = null; candidateDraft = null; candidateExpected = null; editExpected = null; selectedNode = null; expandedObservation = null; composeLinks = []; composeThread = null; composePrevious = null;
     for (const open of policyTreeWorkspace.querySelectorAll('dialog[open]')) open.close();
@@ -375,15 +367,12 @@
   notice.innerHTML = '<span></span><div style="display:flex;gap:18px"><button type="button" class="text" data-core-action="retry-storage">重新读取</button><button type="button" class="text" data-core-action="raw-export">导出原始记录</button></div>';
   policyTreeWorkspace.querySelector('.preview-line').after(notice);
   const extraStyle = document.createElement('style'); extraStyle.textContent = '.core-related{border:0;padding:0;margin:15px 0}.core-related legend{color:var(--secondary);font-size:12px}.core-related label{display:inline-flex!important;align-items:center;gap:5px;margin-right:20px;font-size:13px}.core-related input{width:auto!important;margin:0!important}.core-history time{font-variant-numeric:tabular-nums}'; document.head.appendChild(extraStyle);
-  window.PreviewSeats.init({ root: $('seat-view'), toast, now: clock, seats: [], onChange(nextSeats, beforeSeats) {
-    return commit(state => { if (JSON.stringify(state.seats) !== JSON.stringify(beforeSeats)) fail('座位记录已在其他页面变化，请保留草稿并重新读取。'); state.seats = clone(nextSeats); return state; }, { replaceSeats: false });
-  } });
   store = window.PreviewStore.create({ storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, key: R.storageKey, codec: window.CvpMasterEnvelope?.localCodec, decodeLegacy: window.PreviewMigration.decode, canWrite: () => writer.canWrite(), initial: createSeed, validate: state => B.validate(state), settle: (state,at)=>{const next=L.settle(state,at);return next.archived.some(item=>!state.archived.some(old=>old.id===item.id))?S.changed(next):next;}, now: clock });
   function reloadSaved() {
     refreshClock(); const result = !writer.canWrite() ? store.peek() : store.load();
     readableState = result.ok || !!result.state;
-    if (result.state) applyState(result.state, true, !loading);
-    else { const empty = { date: TODAY, nodes: [], archived: [], observations: [], seats: [], library: [], treeHistory: [], closedRounds: [], maintenance: { confirmedThrough: '', lastSubmittedOn: null, activationDates: [] } }; applyState(empty, true, !loading); }
+    if (result.state) applyState(result.state);
+    else { const empty = { date: TODAY, nodes: [], archived: [], observations: [], seats: [], library: [], treeHistory: [], closedRounds: [], maintenance: { confirmedThrough: '', lastSubmittedOn: null, activationDates: [] } }; applyState(empty); }
     if (!result.ok) showError(result.error); else clearError();
     const wasLoading=loading; loading = false; renderAll(true); if(wasLoading)renderSettings(); notifyStatus(); return result.ok;
   }

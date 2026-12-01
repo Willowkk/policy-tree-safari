@@ -87,7 +87,7 @@
   function describeReview(kit, review) {
     if (kit.id !== 'policy_tree' || !review) return [];
     return [
-      `当前节点 ${review.nodes} · 过往轮次 ${review.archives} · 成长观察 ${review.observations} · 神圣座位 ${review.seats}`,
+      `当前节点 ${review.nodes} · 过往轮次 ${review.archives} · 成长观察 ${review.observations}`,
       review.notice,
     ].filter(Boolean);
   }

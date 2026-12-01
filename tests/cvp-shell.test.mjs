@@ -427,7 +427,7 @@ test('a valid backup is dry-run, summarised and only committed after confirmatio
   assert.equal(tree.record.imports[0].options.dryRun, true);
   assert.equal(h.calls.reviews.length, 1);
   assert.equal(h.calls.reviews[0].message, 'Policy Tree 备份已校验。');
-  assert.match(h.calls.reviews[0].details[0], /当前节点 5 · 过往轮次 2 · 成长观察 3 · 神圣座位 1/);
+  assert.match(h.calls.reviews[0].details[0], /当前节点 5 · 过往轮次 2 · 成长观察 3$/);
   assert.equal(h.calls.reviews[0].details[1], '旧数据已按未知保留。');
 
   h.handlers().onConfirmImport();

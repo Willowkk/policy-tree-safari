@@ -69,7 +69,7 @@ policyTreeWorkspace.addEventListener('click',event=>{const close=event.target.cl
 
 });
 const policyTreeTabs=policyTreeWorkspace.querySelectorAll('[data-view]');
-policyTreeTabs.forEach(button=>button.addEventListener('click',()=>{policyTreeTabs.forEach(b=>b.removeAttribute('aria-current'));button.setAttribute('aria-current','page');for(const view of ['tree','today','settings','seat'])$(`${view}-view`).hidden=view!==button.dataset.view;window.scrollTo(0,0);if(button.dataset.view==='tree')renderTree(true);}));
+policyTreeTabs.forEach(button=>button.addEventListener('click',()=>{policyTreeTabs.forEach(b=>b.removeAttribute('aria-current'));button.setAttribute('aria-current','page');for(const view of ['tree','today','settings'])$(`${view}-view`).hidden=view!==button.dataset.view;window.scrollTo(0,0);if(button.dataset.view==='tree')renderTree(true);}));
 
 
 
