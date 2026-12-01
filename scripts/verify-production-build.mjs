@@ -17,7 +17,7 @@ const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
 const expected = [
   'shared/text.js', 'shared/values.js', 'shared/ids.js', 'shared/clock.js',
   'preview-ledger.js', 'production-runtime.js', 'preview-store.js', 'preview-seed.js', 'preview-backup.js',
-  'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'shell/writer.js', 'preview-core.js',
+  'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'shell/writer.js', 'shell/commit.js', 'preview-core.js',
   'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',
 ];
 const scriptPaths = scripts.map(source => new URL(source, 'https://policy-tree.test' + base).pathname);

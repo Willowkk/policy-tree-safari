@@ -9,6 +9,7 @@ const source = name => readFileSync(new URL(name, app), 'utf8');
 const registrySource = source('shell/kit-registry.js');
 const envelopeSource = source('shell/master-envelope.js');
 const shellSource = source('shell/shell.js');
+const commitSource = source('shell/commit.js');
 
 const exportedAt = '2026-11-30T02:00:00.000Z';
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -74,6 +75,7 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
   const window = {
     location: { hash },
     CvpDashboard: { create(root, bound) { handlers = bound; return dashboard; } },
+    CvpWriter: { NAME: 'cvp-kits:writer', canWrite: () => writer === 'primary', freeze() {} },
     PreviewCore: core,
     PreviewRuntime: runtime,
     addEventListener(type, handler) { (windowListeners[type] ||= []).push(handler); },
@@ -91,6 +93,7 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
   vm.runInContext(registrySource, context);
   for (const kit of kits) context.window.CvpKitRegistry.register(kit);
   vm.runInContext(envelopeSource, context);
+  vm.runInContext(commitSource, context);
   vm.runInContext(shellSource, context);
 
   return {
@@ -105,6 +108,12 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt 
     file(name, text) { return { name, size: new TextEncoder().encode(String(text)).byteLength, text: async () => text }; },
   };
 }
+
+test('the shell exposes the workspace lock and the multi-key committer', () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  assert.equal(typeof h.shell.commit, 'function');
+  assert.equal(h.shell.writer.NAME, 'cvp-kits:writer');
+});
 
 test('export writes one envelope per registered kit and stamps the run clock', () => {
   const tree = fakeKit('policy_tree');

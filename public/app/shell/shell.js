@@ -207,7 +207,11 @@
     setTimeout(() => field.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
   });
 
-  window.CvpShell = Object.freeze({ exportBackup, parseBackup, saveBackup, isStandalone, writer: window.CvpWriter });
+  window.CvpShell = Object.freeze({
+    exportBackup, parseBackup, saveBackup, isStandalone,
+    writer: window.CvpWriter,
+    commit: window.CvpCommit.apply,
+  });
   core.subscribe(renderStatus);
   window.addEventListener('hashchange', showRoute);
   showRoute();
