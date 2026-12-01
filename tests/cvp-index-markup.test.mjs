@@ -15,15 +15,16 @@ test('the page loads every runtime script once, from a path that exists', () => 
   }
 });
 
-test('Policy Tree keeps four bottom entries now that seats have their own kit', () => {
+test('Policy Tree keeps three bottom entries now that settings live in the Hub', () => {
   const nav = html.slice(html.indexOf('<nav class="bottom-nav"'), html.indexOf('</nav>', html.indexOf('<nav class="bottom-nav"')));
-  assert.equal((nav.match(/data-view="/g) || []).length, 3);
+  assert.equal((nav.match(/data-view="/g) || []).length, 2);
   assert.match(nav, /data-view="today"/);
   assert.match(nav, /data-view="tree"/);
-  assert.match(nav, /data-view="settings"/);
   assert.match(nav, /id="cvp-back-to-hub"/);
+  assert.ok(!nav.includes('data-view="settings"'), 'settings moved to the Hub');
   assert.ok(!nav.includes('data-view="seat"'));
   assert.ok(!html.includes('id="seat-view"'), 'the seat view belongs to the seat kit now');
+  assert.ok(!html.includes('id="settings-view"'), 'the kit no longer renders its own settings page');
 });
 
 test('both kits ship an icon the Hub can render', () => {

@@ -7,8 +7,8 @@
   const dayOf = L.dayOf, shiftDay = L.shiftDay;
   let yesterday = shiftDay(TODAY, -1), maintenance = {}, backupExtras = {};
   const library = [], treeHistory = [];
-  let libraryOpen = false, candidateDraft = null, pendingImport = null, store = null, lastState = null, loading = true;
-  let editExpected = null, candidateExpected = null, issue = null, importRequest = 0, readableState = false;
+  let libraryOpen = false, candidateDraft = null, store = null, lastState = null, loading = true;
+  let editExpected = null, candidateExpected = null, issue = null, readableState = false;
   // The workspace lock lives in shell/writer.js: one writer for every kit.
   const writer = window.CvpWriter;
   const statusChanges = new EventTarget();
@@ -184,72 +184,6 @@
       if (!closed && lastState.treeHistory.length > before.treeHistory.length) toast('昨晚的维护已确认');
     }
   }
-  function renderSettings() {
-    ++importRequest;
-    const updateControls = R.production ? `
-      <button type="button" class="settings-row" data-core-action="check-update">检查更新</button>
-      <p class="small-label" id="core-update-status" role="status" hidden></p>` : '';
-    $('settings-view').innerHTML = `
-      <header class="page-heading"><h1>设置</h1></header>
-      <div class="quiet-card">
-        <button type="button" class="settings-row" data-core-action="export"><span>导出 JSON</span><span class="chevron">›</span></button>
-        <button type="button" class="settings-row" data-core-action="import"><span>导入 JSON</span><span class="chevron">›</span></button>
-        ${updateControls}
-      </div>
-      <input id="core-import-file" type="file" accept="application/json,.json" aria-label="选择 JSON 备份" hidden>
-      <p class="core-error" id="core-backup-error" role="alert"></p>
-      <section id="core-import-review" hidden class="core-review"></section>
-      <p class="settings-note">数据仅保存在本机。JSON 包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>`;
-    $('core-import-file').addEventListener('change', async inputEvent => {
-      const request = ++importRequest;
-      const file = inputEvent.target.files[0]; inputEvent.target.value = ''; pendingImport = null; $('core-import-review').hidden = true; $('core-backup-error').textContent = ''; if (!file) return;
-      try {
-        if (!/\.json$/i.test(file.name)) fail('只支持 JSON 文件。'); if (file.size > 20 * 1024 * 1024) fail('备份文件需小于 20 MB。');
-        const content = await file.text();
-        if (request !== importRequest) return;
-        const backup = window.CvpShell?.parseBackup(content);
-        const payload = backup?.payload;
-        const policyData = payload?.policy_tree;
-        if (backup && (policyData?.format !== 'policy-tree-backup' || policyData.version !== 3)) {
-          fail('Policy Tree 备份需包含完整的 v3 数据。');
-        }
-        // Seats belong to the Sacred Seats kit. Take them out of the tree payload
-        // here so this entry point and the Hub import behave the same way.
-        const legacySeats = policyData && Array.isArray(policyData.seats) ? policyData.seats : [];
-        const seatData = payload?.sacred_seat || (legacySeats.length ? { format: 'sacred-seat-backup', version: 1, seats: legacySeats } : null);
-        if (seatData && !window.SacredSeatKit) fail('此备份含神圣座位，但当前版本没有神圣座位套件，已整次拒绝。');
-        const treeData = seatData && policyData ? { ...policyData, seats: [] } : policyData;
-        const incoming = validateImport(B.parse(backup ? JSON.stringify(treeData) : content));
-        const pristine = S.isPristine(lastState);
-        pendingImport = { incoming, migrated: backup?.migrated, seatData };
-        const review = $('core-import-review'); review.hidden = false;
-        review.innerHTML = `<p>文件已校验：当前节点 ${incoming.nodes.length} 个，过往轮次 ${incoming.archived.length} 个，成长观察 ${incoming.observations.length} 条。</p><p>合并新增记录；当前内容保留本机版本，已结束轮次不会复活。若备份也已漏维护，会先结算归档。</p>${seatData ? `<p>此备份含 ${seatData.seats.length} 个神圣座位，确认后将同时导入「神圣座位」套件。</p>` : ''}${pristine?'<label class="core-compact" style="display:flex;gap:10px;align-items:flex-start"><input id="core-import-empty" type="checkbox" checked> 替换未使用示例，在空白空间恢复备份</label>':''}<p class="core-compact">导入成功后会关闭当前未保存的编辑草稿。</p>${backup?.migrated ? '<p>确认后将迁移到 CVP Kits。</p>' : ''}${incoming.importNotice ? `<p>${esc(incoming.importNotice)}</p>` : ''}<div class="core-actions"><button type="button" class="primary" data-core-action="confirm-import">确认导入</button><button type="button" class="text" data-core-action="cancel-import">取消</button></div>`;
-      } catch (error) { if (request === importRequest) $('core-backup-error').textContent = error.message; }
-    });
-  }
-  async function checkAppUpdate(button) {
-    const status = $('core-update-status');
-    status.hidden = false;
-    const pwa = window.CvpPwa;
-    if (!pwa) {
-      status.textContent = '当前环境无法检查更新。';
-      return;
-    }
-    status.textContent = '正在检查更新…';
-    button.disabled = true;
-    try {
-      const result = await pwa.checkForUpdate();
-      status.textContent = {
-        waiting: '新版本已准备好。请在提示中点「更新」。',
-        installing: '正在准备应用资源，请稍候。',
-        current: '未发现新版本。',
-      }[result];
-    } catch (_) {
-      status.textContent = '暂时无法检查更新，请确认联网后重试。';
-    } finally {
-      button.disabled = false;
-    }
-  }
   function mergeImport(local, incoming, at, emptyRestore) {
     return L.settle(B.merge(emptyRestore ? S.emptyForRestore(local) : local, incoming), at);
   }
@@ -263,48 +197,14 @@
     const incoming = B.validate(data);
     const saved = commit((state, at) => mergeImport(state, incoming, at, options.emptyRestore), { center: true });
     if (!saved) throw issue || new Error('导入尚未保存。');
-    pendingImport = null; candidateDraft = null; candidateExpected = null; editExpected = null; selectedNode = null; expandedObservation = null; composeLinks = []; composeThread = null; composePrevious = null;
+    candidateDraft = null; candidateExpected = null; editExpected = null; selectedNode = null; expandedObservation = null; composeLinks = []; composeThread = null; composePrevious = null;
     for (const open of policyTreeWorkspace.querySelectorAll('dialog[open]')) open.close();
-    renderAll(true); renderSettings();
-  }
-  function confirmImport() {
-    if (!pendingImport) return;
-    const { incoming, migrated, seatData } = pendingImport;
-    const keys = [R.storageKey, ...(seatData ? [window.SacredSeatStore.key] : [])];
-    try {
-      window.CvpCommit.run(storage, keys, () => {
-        importData(incoming, { emptyRestore: !!$('core-import-empty')?.checked });
-        if (seatData) window.SacredSeatKit.validateAndImportData(seatData);
-      });
-      toast(migrated ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机' : 'JSON 已合并并保存到本机');
-    } catch (error) {
-      // The commit rolled the keys back, so drop the in-memory copy that no longer matches.
-      reloadSaved();
-      window.SacredSeatKit?.reload?.();
-      $('core-backup-error').textContent = error.message;
-    }
+    renderAll(true);
   }
   function exportData() {
     boundary(); // On write failure, export the last valid snapshot.
     if (!readableState) throw issue || new Error('尚未读取可导出的本机记录。');
     return JSON.parse(B.serialize(snapshotState()));
-  }
-  async function exportJSON() {
-    try {
-      const shell = window.CvpShell;
-      const downloaded = () => toast(issue ? '已导出最后可用记录；本机保存错误仍需处理' : '已发起完整 JSON 下载');
-      if (shell) {
-        const result = await shell.saveBackup(shell.exportBackup());
-        if (result === 'shared') toast('请在分享菜单中存储 JSON');
-        if (result === 'downloaded') downloaded();
-        return;
-      }
-      const content = JSON.stringify(exportData(), null, 2);
-      const file = new File([content], 'policy-tree-' + TODAY + '.json', { type: 'application/json' });
-      let canShare = false; try { canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }); } catch (_) {}
-      if (canShare && navigator.share) { try { await navigator.share({ files: [file], title: 'Policy Tree JSON' }); toast('请在分享菜单中存储 JSON'); return; } catch (error) { if (error.name === 'AbortError') return; } }
-      const url = URL.createObjectURL(file); const link = document.createElement('a'); link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); downloaded();
-    } catch (error) { $('core-backup-error').textContent = error.message; }
   }
   function openEdit(id) {
     const node = nodes.find(item => item.id === id); if (!node) return;
@@ -333,11 +233,6 @@
     if (action === 'edit-node') openEdit(id);
     if (action === 'violate') { const affected = affectedNodes(id); if (!affected.length) return; showDialog('记录违反', `<form class="core-form" data-core-form="violate" data-id="${esc(id)}"><p class="comparison">本轮将结束；完整内容、维护和修改记录归入过往轮次，结束后不能恢复本轮。</p><ul>${affected.map(node => `<li class="core-note">${esc(node.name)}</li>`).join('')}</ul><label for="core-ended-date">实际违反日期</label><input id="core-ended-date" name="day" type="date" value="${TODAY}" min="${dayOf(affected[0].activatedAt)}" max="${TODAY}" required><label for="core-violation-note">情况（选填）</label><textarea id="core-violation-note" name="note" maxlength="20000"></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">确认结束本轮</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
     if (action === 'reflect' || action === 'reflect-archive') { const node = snapshotDraftNode(id); if (!node) return; showDialog('复盘', `<form class="core-form" data-core-form="reflect" data-id="${esc(id)}"><p class="core-note">${esc(node.name)}</p><label for="core-reflection">复盘内容</label><textarea id="core-reflection" name="note" maxlength="20000" required></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">保存</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
-    if (action === 'export') void exportJSON();
-    if (action === 'check-update') void checkAppUpdate(control);
-    if (action === 'import') $('core-import-file').click();
-    if (action === 'confirm-import') confirmImport();
-    if (action === 'cancel-import') { ++importRequest; pendingImport = null; $('core-import-review').hidden = true; }
     if (action === 'retry-storage') reloadSaved();
     if (action === 'raw-export') { try { const raw = localStorage.getItem(R.storageKey); if (!raw) return; const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); const link = document.createElement('a'); link.href = url; link.download = 'policy-tree-original-record.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); } catch (error) { showError(error); } }
   });
@@ -391,14 +286,14 @@
     if (result.state) applyState(result.state);
     else { const empty = { date: TODAY, nodes: [], archived: [], observations: [], seats: [], library: [], treeHistory: [], closedRounds: [], maintenance: { confirmedThrough: '', lastSubmittedOn: null, activationDates: [] } }; applyState(empty); }
     if (!result.ok) showError(result.error); else clearError();
-    const wasLoading=loading; loading = false; renderAll(true); if(wasLoading)renderSettings(); notifyStatus(); return result.ok;
+    const wasLoading=loading; loading = false; renderAll(true); notifyStatus(); return result.ok;
   }
   // Policy and backup interactions attempt settlement
   // before reading or mutating the old active tree. Form state remains outside renders.
   policyTreeWorkspace.addEventListener('click', inputEvent => {
     const target = inputEvent.target.closest('button,summary'); if (!target || loading) return;
     const action = target.dataset.coreAction;
-    if (['maintain', 'export', 'check-update', 'retry-storage', 'raw-export', 'close-dialog', 'confirm-import', 'cancel-import'].includes(action) || target.dataset.close) return;
+    if (['maintain', 'retry-storage', 'raw-export', 'close-dialog'].includes(action) || target.dataset.close) return;
     boundary();
   }, true);
   window.addEventListener('focus', () => { if(!writer.canWrite())requestWriter();else if(!loading)boundary(); });

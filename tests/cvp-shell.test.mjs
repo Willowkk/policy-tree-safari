@@ -55,11 +55,13 @@ function harness({ writer = 'primary', hash = '#/', kits = [], now = exportedAt,
     ids: { 'cvp-dashboard': home, 'cvp-kit-host': host, 'cvp-kit-content': content },
   });
 
-  const calls = { renders: [], messages: [], reviews: [], reviewClears: 0, notices: [], migrations: [], reloads: 0 };
+  const calls = { renders: [], messages: [], reviews: [], reviewClears: 0, notices: [], migrations: [], reloads: 0, updates: [] };
   const dashboard = {
     render(state) { calls.renders.push(state); },
     showMessage(text, options) { calls.messages.push({ text, error: !!options?.error }); },
     showNotice(text) { calls.notices.push(text); },
+    showUpdateStatus(text) { calls.updates.push(text); },
+    showUpdateStatus(text) { calls.updates.push(text); },
     showImportReview(review) { calls.reviews.push(review); },
     clearImportReview() { calls.reviewClears++; },
   };
@@ -158,6 +160,52 @@ test('a refused migration is reported instead of silently keeping the seats comb
   assert.equal(h.calls.messages.at(-1).error, true);
   assert.match(h.calls.messages.at(-1).text, /冲突/);
   assert.deepEqual(h.calls.notices, []);
+});
+
+test('the Hub checks for updates and reports every honest outcome', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const button = { disabled: false };
+  await h.handlers().onCheckUpdate(button);
+  assert.deepEqual(h.calls.updates, ['当前环境无法检查更新。'], 'no service worker support is stated plainly');
+
+  for (const [result, expected] of [
+    ['waiting', '新版本已准备好。请在提示中点「更新」。'],
+    ['installing', '正在准备应用资源，请稍候。'],
+    ['current', '未发现新版本。'],
+  ]) {
+    h.window.CvpPwa = { checkForUpdate: async () => result };
+    await h.handlers().onCheckUpdate(button);
+    assert.equal(h.calls.updates.at(-1), expected);
+    assert.equal(button.disabled, false, 'the button is usable again');
+  }
+
+  h.window.CvpPwa = { checkForUpdate: async () => { throw new Error('offline'); } };
+  await h.handlers().onCheckUpdate(button);
+  assert.equal(h.calls.updates.at(-1), '暂时无法检查更新，请确认联网后重试。');
+  assert.equal(h.calls.updates[1], '正在检查更新…');
+});
+
+test('the Hub checks for updates and reports every honest outcome', async () => {
+  const h = harness({ kits: [fakeKit('policy_tree').kit] });
+  const button = { disabled: false };
+  await h.handlers().onCheckUpdate(button);
+  assert.deepEqual(h.calls.updates, ['当前环境无法检查更新。'], 'no service worker support is stated plainly');
+
+  for (const [result, expected] of [
+    ['waiting', '新版本已准备好。请在提示中点「更新」。'],
+    ['installing', '正在准备应用资源，请稍候。'],
+    ['current', '未发现新版本。'],
+  ]) {
+    h.window.CvpPwa = { checkForUpdate: async () => result };
+    await h.handlers().onCheckUpdate(button);
+    assert.equal(h.calls.updates.at(-1), expected);
+    assert.equal(button.disabled, false, 'the button is usable again');
+  }
+
+  h.window.CvpPwa = { checkForUpdate: async () => { throw new Error('offline'); } };
+  await h.handlers().onCheckUpdate(button);
+  assert.equal(h.calls.updates.at(-1), '暂时无法检查更新，请确认联网后重试。');
+  assert.equal(h.calls.updates[1], '正在检查更新…');
 });
 
 test('the shell exposes the workspace lock and the multi-key committer', () => {

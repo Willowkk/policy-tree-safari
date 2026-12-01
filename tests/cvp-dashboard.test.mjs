@@ -32,6 +32,7 @@ test('the hub template only ever exposes handles the dashboard actually binds', 
   assert.deepEqual(h.root.fieldKeys().sort(), [
     'cancel', 'confirm', 'export', 'file', 'import', 'kits',
     'message', 'notice', 'review', 'reviewDetails', 'reviewError', 'reviewMessage',
+    'update', 'updateStatus',
   ]);
   assert.match(h.root.innerHTML, /<h1 tabindex="-1">CVP Kits<\/h1>/);
 });
@@ -157,6 +158,16 @@ test('clearing the review only closes a dialog that is actually open', () => {
   h.dashboard.showImportReview({ message: '校验中。', details: [] });
   h.dashboard.clearImportReview();
   assert.equal(h.field('review').open, false);
+});
+
+test('the update check reports its own state line, separate from backup messages', () => {
+  const h = harness();
+  h.dashboard.showUpdateStatus('正在检查更新…');
+  assert.equal(h.field('updateStatus').textContent, '正在检查更新…');
+  assert.equal(h.field('updateStatus').hidden, false);
+  h.dashboard.showUpdateStatus('');
+  assert.equal(h.field('updateStatus').hidden, true);
+  assert.equal(h.field('message').textContent, '', 'the backup message line is untouched');
 });
 
 test('the hidden file input forwards a chosen backup once and resets itself', () => {

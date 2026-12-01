@@ -15,9 +15,12 @@
 
         <footer class="cvpd-tray" aria-label="备份">
           <p class="cvpd-message" data-cvp="message" role="status" hidden></p>
+          <p class="cvpd-update" data-cvp="updateStatus" role="status" hidden></p>
+          <p class="cvpd-note">数据仅保存在本机。备份包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>
           <div class="cvpd-actions">
             <button type="button" data-cvp="export" disabled>导出全局 JSON</button>
             <button type="button" data-cvp="import" disabled>导入备份</button>
+            <button type="button" data-cvp="update">检查更新</button>
             <input type="file" accept="application/json,.json" data-cvp="file" hidden>
           </div>
         </footer>
@@ -47,6 +50,11 @@
       field.message.textContent = message;
       field.message.dataset.tone = error ? 'warning' : 'good';
       field.message.hidden = !message;
+    }
+
+    function showUpdateStatus(message) {
+      field.updateStatus.textContent = message || '';
+      field.updateStatus.hidden = !message;
     }
 
     function showNotice(message) {
@@ -126,12 +134,13 @@
     });
     field.confirm.addEventListener('click', onConfirmImport);
     field.cancel.addEventListener('click', onCancelImport);
+    field.update.addEventListener('click', () => onCheckUpdate(field.update));
     field.review.addEventListener('cancel', event => {
       event.preventDefault();
       onCancelImport();
     });
 
-    return { render, showImportReview, clearImportReview, showMessage, showNotice };
+    return { render, showImportReview, clearImportReview, showMessage, showNotice, showUpdateStatus };
   }
 
   window.CvpDashboard = { create };

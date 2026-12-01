@@ -170,6 +170,24 @@
   }
 
   const dashboard = window.CvpDashboard.create(home, {
+    async onCheckUpdate(button) {
+      const pwa = window.CvpPwa;
+      if (!pwa) { dashboard.showUpdateStatus('当前环境无法检查更新。'); return; }
+      button.disabled = true;
+      dashboard.showUpdateStatus('正在检查更新…');
+      try {
+        const result = await pwa.checkForUpdate();
+        dashboard.showUpdateStatus({
+          waiting: '新版本已准备好。请在提示中点「更新」。',
+          installing: '正在准备应用资源，请稍候。',
+          current: '未发现新版本。',
+        }[result] || '暂时无法检查更新，请确认联网后重试。');
+      } catch (_) {
+        dashboard.showUpdateStatus('暂时无法检查更新，请确认联网后重试。');
+      } finally {
+        button.disabled = false;
+      }
+    },
     async onExport() {
       try {
         const result = await saveBackup(exportBackup());
