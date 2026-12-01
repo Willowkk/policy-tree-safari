@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { applyOperation, emptyState, validateState } from '../src/lib/policy/domain.ts';
 import { LocalPolicyStore } from '../src/lib/policy/local-store.ts';
@@ -38,9 +38,7 @@ function setup({ version = 2, savedAt = '2026-10-23T02:00:00.000Z', permission =
   const context = { window: {}, Date, Intl, JSON, TextEncoder, Set, Map, Error };
   vm.createContext(context);
   for (const name of ['preview-ledger.js', 'preview-backup.js', 'preview-store.js', 'production-migration.js']) {
-    const production = new URL('../public/app/' + name, import.meta.url);
-    const source = existsSync(production) ? production : new URL('../../previews/growth-observations/' + name, import.meta.url);
-    vm.runInContext(readFileSync(source, 'utf8'), context);
+    vm.runInContext(readFileSync(new URL('../public/app/' + name, import.meta.url), 'utf8'), context);
   }
   const state = oldState();
   const raw = JSON.stringify({ format: 'policy-tree-local', version, revision: 23, savedAt, state }, null, 2);
