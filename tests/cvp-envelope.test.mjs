@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { emptyState } from '../src/lib/policy/domain.ts';
 import { load } from './helpers/scripts.mjs';
 
 const key = 'policy-tree:local:v1';
 const beforeMidnight = '2026-10-26T04:00:00.000Z';
 const afterMidnight = '2026-10-26T16:00:00.000Z';
 const app = new URL('../public/app/', import.meta.url);
+// Frozen output of the retired React model, kept as bytes so the envelope tests
+// never depend on an implementation that no longer ships.
+const emptyState = () => JSON.parse(readFileSync(new URL('./fixtures/legacy/empty-state.json', import.meta.url), 'utf8'));
 const fixture = name => readFileSync(new URL(`./fixtures/growth-audit/${name}.json`, import.meta.url), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -89,7 +91,7 @@ test('Legacy exports and raw local v3 backups still restore as Policy Tree v3 pa
   const { backup, master } = setup();
   const legacy = fixture('after-missed-maintenance');
   const state = backup.parse(legacy);
-  for (const content of [legacy, localV3(state), JSON.stringify(emptyState('zh'))]) {
+  for (const content of [legacy, localV3(state), JSON.stringify(emptyState())]) {
     const result = master.parse(content);
     const payload = result.payload.policy_tree;
     assert.equal(result.migrated, true);

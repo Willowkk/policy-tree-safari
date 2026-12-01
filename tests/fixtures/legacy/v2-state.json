@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "policies": [
+    {
+      "id": "old-returned",
+      "name": "旧轮次",
+      "rule": "旧轮次完整正文。",
+      "status": "returned",
+      "parentId": null,
+      "suggestedParentId": null,
+      "reminderTime": "",
+      "updatedAt": "2026-10-18T01:00:00.000Z",
+      "activatedAt": "2026-10-15T01:02:00.000Z",
+      "returnKind": "direct",
+      "returnSourceId": "old-returned"
+    },
+    {
+      "id": "parent",
+      "name": "父节点",
+      "rule": "父节点正文。",
+      "status": "active",
+      "parentId": null,
+      "suggestedParentId": null,
+      "reminderTime": "",
+      "updatedAt": "2026-10-19T01:02:00.000Z",
+      "activatedAt": "2026-10-19T01:02:00.000Z"
+    },
+    {
+      "id": "child",
+      "name": "子节点",
+      "rule": "子节点改后的完整正文。",
+      "status": "active",
+      "parentId": "parent",
+      "suggestedParentId": "parent",
+      "reminderTime": "",
+      "updatedAt": "2026-10-21T01:00:00.000Z",
+      "activatedAt": "2026-10-20T01:02:00.000Z"
+    },
+    {
+      "id": "ready",
+      "name": "候选",
+      "rule": "候选自由规则。",
+      "status": "ready",
+      "parentId": null,
+      "suggestedParentId": null,
+      "reminderTime": "",
+      "updatedAt": "2026-10-22T01:00:00.000Z"
+    },
+    {
+      "id": "draft",
+      "name": "未完成草稿",
+      "rule": "",
+      "status": "draft",
+      "parentId": null,
+      "suggestedParentId": null,
+      "reminderTime": "",
+      "updatedAt": "2026-10-22T02:00:00.000Z"
+    },
+    {
+      "id": "trial",
+      "name": "已选尝试",
+      "rule": "尝试完整正文。",
+      "status": "trial",
+      "parentId": null,
+      "suggestedParentId": null,
+      "reminderTime": "",
+      "updatedAt": "2026-10-23T01:01:00.000Z",
+      "trialDate": "2026-10-23"
+    }
+  ],
+  "events": [
+    {
+      "id": "fixture-operation-2:chosen:old-returned",
+      "operationId": "fixture-operation-2",
+      "type": "chosen",
+      "policyId": "old-returned",
+      "policyName": "旧轮次",
+      "at": "2026-10-15T01:01:00.000Z",
+      "note": ""
+    },
+    {
+      "id": "fixture-operation-3:activated:old-returned",
+      "operationId": "fixture-operation-3",
+      "type": "activated",
+      "policyId": "old-returned",
+      "policyName": "旧轮次",
+      "at": "2026-10-15T01:02:00.000Z",
+      "note": "",
+      "parentId": null,
+      "day": "2026-10-15"
+    },
+    {
+      "id": "fixture-operation-4:violated:old-returned",
+      "operationId": "fixture-operation-4",
+      "type": "violated",
+      "policyId": "old-returned",
+      "policyName": "旧轮次",
+      "at": "2026-10-18T01:00:00.000Z",
+      "note": "旧轮次违反情况。",
+      "parentId": null
+    },
+    {
+      "id": "fixture-operation-5:reflection:old-returned",
+      "operationId": "fixture-operation-5",
+      "type": "reflection",
+      "policyId": "old-returned",
+      "policyName": "旧轮次",
+      "at": "2026-10-18T02:00:00.000Z",
+      "note": "旧轮次完整复盘。"
+    },
+    {
+      "id": "fixture-operation-7:chosen:parent",
+      "operationId": "fixture-operation-7",
+      "type": "chosen",
+      "policyId": "parent",
+      "policyName": "父节点",
+      "at": "2026-10-19T01:01:00.000Z",
+      "note": ""
+    },
+    {
+      "id": "fixture-operation-8:activated:parent",
+      "operationId": "fixture-operation-8",
+      "type": "activated",
+      "policyId": "parent",
+      "policyName": "父节点",
+      "at": "2026-10-19T01:02:00.000Z",
+      "note": "",
+      "parentId": null,
+      "day": "2026-10-19"
+    },
+    {
+      "id": "fixture-operation-10:chosen:child",
+      "operationId": "fixture-operation-10",
+      "type": "chosen",
+      "policyId": "child",
+      "policyName": "子节点",
+      "at": "2026-10-20T01:01:00.000Z",
+      "note": ""
+    },
+    {
+      "id": "fixture-operation-11:activated:child",
+      "operationId": "fixture-operation-11",
+      "type": "activated",
+      "policyId": "child",
+      "policyName": "子节点",
+      "at": "2026-10-20T01:02:00.000Z",
+      "note": "",
+      "parentId": "parent",
+      "day": "2026-10-20"
+    },
+    {
+      "id": "fixture-operation-12:edited:child",
+      "operationId": "fixture-operation-12",
+      "type": "edited",
+      "policyId": "child",
+      "policyName": "子节点",
+      "at": "2026-10-21T01:00:00.000Z",
+      "note": "",
+      "before": "子节点原正文。",
+      "after": "子节点改后的完整正文。"
+    },
+    {
+      "id": "fixture-operation-13:reflection:child",
+      "operationId": "fixture-operation-13",
+      "type": "reflection",
+      "policyId": "child",
+      "policyName": "子节点",
+      "at": "2026-10-21T02:00:00.000Z",
+      "note": "完整复盘不能丢。"
+    },
+    {
+      "id": "fixture-operation-17:chosen:trial",
+      "operationId": "fixture-operation-17",
+      "type": "chosen",
+      "policyId": "trial",
+      "policyName": "已选尝试",
+      "at": "2026-10-23T01:01:00.000Z",
+      "note": ""
+    }
+  ],
+  "seats": [
+    {
+      "id": "seat-desk",
+      "name": "书桌",
+      "rule": "只做决定好的事。",
+      "task": "读书",
+      "main": {
+        "count": 12,
+        "generation": 1
+      },
+      "aux": {
+        "count": 2,
+        "generation": 1
+      },
+      "cases": [],
+      "records": []
+    }
+  ],
+  "settings": {
+    "timezone": "Asia/Shanghai",
+    "locale": "zh",
+    "inventoryReminders": false
+  },
+  "appliedOperationIds": [
+    "fixture-operation-1",
+    "fixture-operation-2",
+    "fixture-operation-3",
+    "fixture-operation-4",
+    "fixture-operation-5",
+    "fixture-operation-6",
+    "fixture-operation-7",
+    "fixture-operation-8",
+    "fixture-operation-9",
+    "fixture-operation-10",
+    "fixture-operation-11",
+    "fixture-operation-12",
+    "fixture-operation-13",
+    "fixture-operation-14",
+    "fixture-operation-15",
+    "fixture-operation-16",
+    "fixture-operation-17"
+  ]
+}

@@ -2,38 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { applyOperation, emptyState, validateState } from '../src/lib/policy/domain.ts';
-import { LocalPolicyStore } from '../src/lib/policy/local-store.ts';
 import { load } from './helpers/scripts.mjs';
 
 const KEY = 'policy-tree:local:v1';
 const NOW = '2026-10-26T04:00:00.000Z';
 const plain = value => JSON.parse(JSON.stringify(value));
-let sequence = 0;
+// The released React model is gone; this is a frozen copy of the record it produced,
+// so the migration keeps being tested against historical bytes instead of a helper.
 function oldState() {
-  let state = emptyState('zh');
-  function op(type, id, at, payload = {}) {
-    state = applyOperation(state, { id: 'fixture-operation-' + (++sequence), type, policyId: id, at, payload }, at);
-  }
-  op('save', 'old-returned', '2026-10-15T01:00:00.000Z', { name: '旧轮次', rule: '旧轮次完整正文。', status: 'ready' });
-  op('choose', 'old-returned', '2026-10-15T01:01:00.000Z');
-  op('activate', 'old-returned', '2026-10-15T01:02:00.000Z', { parentId: null });
-  op('violate', 'old-returned', '2026-10-18T01:00:00.000Z', { note: '旧轮次违反情况。' });
-  op('reflect', 'old-returned', '2026-10-18T02:00:00.000Z', { note: '旧轮次完整复盘。' });
-  op('save', 'parent', '2026-10-19T01:00:00.000Z', { name: '父节点', rule: '父节点正文。', status: 'ready' });
-  op('choose', 'parent', '2026-10-19T01:01:00.000Z');
-  op('activate', 'parent', '2026-10-19T01:02:00.000Z', { parentId: null });
-  op('save', 'child', '2026-10-20T01:00:00.000Z', { name: '子节点', rule: '子节点原正文。', status: 'ready' });
-  op('choose', 'child', '2026-10-20T01:01:00.000Z');
-  op('activate', 'child', '2026-10-20T01:02:00.000Z', { parentId: 'parent' });
-  op('editRule', 'child', '2026-10-21T01:00:00.000Z', { rule: '子节点改后的完整正文。' });
-  op('reflect', 'child', '2026-10-21T02:00:00.000Z', { note: '完整复盘不能丢。' });
-  op('save', 'ready', '2026-10-22T01:00:00.000Z', { name: '候选', rule: '候选自由规则。', status: 'ready' });
-  op('save', 'draft', '2026-10-22T02:00:00.000Z', { name: '未完成草稿', rule: '', status: 'draft' });
-  op('save', 'trial', '2026-10-23T01:00:00.000Z', { name: '已选尝试', rule: '尝试完整正文。', status: 'ready' });
-  op('choose', 'trial', '2026-10-23T01:01:00.000Z');
-  state.seats = [{ id: 'seat-desk', name: '书桌', rule: '只做决定好的事。', task: '读书', main: { count: 12, generation: 1 }, aux: { count: 2, generation: 1 }, cases: [], records: [] }];
-  return validateState(state);
+  return JSON.parse(readFileSync(new URL('./fixtures/legacy/v2-state.json', import.meta.url), 'utf8'));
 }
 function setup({ version = 2, savedAt = '2026-10-23T02:00:00.000Z', permission = true } = {}) {
   const context = { window: {}, Date, Intl, JSON, TextEncoder, Set, Map, Error };
@@ -69,7 +46,7 @@ test('released envelope versions migrate on the original key with exact raw sour
     assert.equal(stored.state.maintenance.armedOn, '2026-10-26');
     for (const node of stored.state.nodes) { assert.equal(node.days, 0); assert.equal(node.legacyMaintenanceUnknown, true); assert.equal(node.confirmations.length, 0); }
     assert.equal(f.writes(), 1);
-    assert.throws(() => validateState(stored), /backup|snapshot/i);
+    assert.equal(stored.format === 'policy-tree-local' && [1, 2].includes(stored.version), false, 'a released client no longer recognises this record');
   }
 });
 
@@ -122,11 +99,13 @@ test('complete JSON backup round-trip retains migration original, all history an
   for (const key of ['localMigration', 'legacySource', 'nodes', 'archived', 'treeHistory', 'seats', 'library', 'closedRounds', 'maintenance']) assert.deepEqual(plain(restored[key]), plain(source[key]), key);
 });
 
-test('a still-open released store refuses to write after envelope migration', async () => {
+test('an old-shaped record reappearing on the key is migrated again instead of trusted', () => {
   const f = setup(), upgraded = f.create(); assert.equal(upgraded.load().ok, true);
-  const raw = f.values.get(KEY); let writes = 0;
-  const oldClient = new LocalPolicyStore({ storage: { getItem: key => f.values.get(key) ?? null, setItem(key, value) { writes++; f.values.set(key, value); } }, now: () => NOW, id: () => 'stale-old-tab-save' });
-  oldClient.reload(); assert.equal(oldClient.getSnapshot().storageError, 'corrupt');
-  assert.equal(await oldClient.submit('save', 'stale-new', { name: 'stale', rule: 'must not save', status: 'ready' }), false);
-  assert.equal(writes, 0); assert.equal(f.values.get(KEY), raw);
+  const stale = JSON.stringify({ format: 'policy-tree-local', version: 2, revision: 31, savedAt: '2026-10-24T02:00:00.000Z', state: f.state });
+  f.values.set(KEY, stale);
+  const reloaded = f.create().load();
+  assert.equal(reloaded.ok, true);
+  const stored = JSON.parse(f.values.get(KEY));
+  assert.equal(stored.format, 'policy-tree-growth-local');
+  assert.equal(stored.state.localMigration.originalRecord, stale, 'the unexpected record is preserved, not overwritten in place');
 });

@@ -1,5 +1,4 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
@@ -11,7 +10,7 @@ const base = normalizeBase(process.env.POLICY_TREE_BASE);
 
 export default defineConfig({
   base,
-  plugins: [react(), {
+  plugins: [{
     name: "policy-tree-offline-assets",
     apply: "build",
     async writeBundle(options) {

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "policies": [],
+  "events": [],
+  "seats": [],
+  "settings": {
+    "timezone": "Asia/Shanghai",
+    "locale": "zh",
+    "inventoryReminders": false
+  },
+  "appliedOperationIds": []
+}
