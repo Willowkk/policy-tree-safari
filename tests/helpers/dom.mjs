@@ -9,7 +9,6 @@ export function element(tag = 'div') {
     attributes: {},
     listeners: {},
     className: '',
-    textContent: '',
     hidden: false,
     disabled: false,
     open: false,
@@ -32,8 +31,18 @@ export function element(tag = 'div') {
     focus() { node.focused = true; },
     querySelector() { return null; },
   };
+  node._text = '';
+  node.innerHTML = '';
+  // Text is composed from children so assertions can read a rendered line the way
+  // a browser would, instead of guessing at string concatenation.
+  Object.defineProperty(node, 'textContent', {
+    get() { return node.children.length ? node.children.map(child => child.textContent).join('') : node._text; },
+    set(value) { node._text = String(value); node.children = []; },
+  });
   return node;
 }
+
+export function textNode(value) { return { nodeType: 3, textContent: String(value) }; }
 
 /* The dashboard writes one template string and then reads its [data-cvp] handles,
    so the stub rebuilds those handles whenever innerHTML is assigned. */
@@ -68,6 +77,7 @@ export function createDocument({ ids = {} } = {}) {
     head: element('head'),
     listeners: {},
     anchors,
+    createTextNode(value) { return textNode(value); },
     createElement(tag) {
       const node = element(tag);
       if (tag === 'a') anchors.push(node);

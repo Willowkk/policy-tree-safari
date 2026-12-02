@@ -64,27 +64,33 @@
     return 'downloaded';
   }
 
-  // A display-only label must never take the Hub down with it: a kit that
-  // cannot describe itself simply shows an empty row line.
-  function kitSummary(kit) {
+  // A display-only summary must never take the Hub down with it, and whatever a
+  // kit returns is treated as data: only strings and numbers, bounded in size.
+  function kitStatus(kit) {
     try {
-      if (typeof kit.statusLines === 'function') {
-        const lines = kit.statusLines() || {};
-        return { primary: lines.primary || '', secondary: lines.secondary || '', alert: !!lines.alert };
+      if (typeof kit.statusLine === 'function') {
+        const line = kit.statusLine() || {};
+        const parts = Array.isArray(line.parts) ? line.parts.slice(0, 4).map(part => ({
+          label: part?.label === undefined || part?.label === null ? '' : String(part.label).slice(0, 24),
+          count: part?.count === undefined || part?.count === null ? '' : String(part.count).slice(0, 12),
+          text: part?.text === undefined || part?.text === null ? '' : String(part.text).slice(0, 40),
+        })) : [];
+        return { alert: !!line.alert, parts };
       }
-      const label = kit.statusLabel ? kit.statusLabel() : '';
-      return { primary: label, secondary: '', alert: false };
+      const label = kit.statusLabel ? String(kit.statusLabel() || '').slice(0, 80) : '';
+      return { alert: false, parts: label ? [{ label: '', count: '', text: label }] : [] };
     } catch (_) {
-      return { primary: '', secondary: '', alert: false };
+      return { alert: false, parts: [] };
     }
   }
 
   function renderStatus() {
     if (home.hidden) return;
     const kits = registry.list().map(kit => ({
-      name: kit.id === 'policy_tree' ? 'PolicyTree' : kit.name,
+      id: kit.id,
+      name: kit.id === 'policy_tree' ? '国策树' : kit.name,
       href: registry.route(kit.id),
-      ...kitSummary(kit),
+      ...kitStatus(kit),
     }));
     dashboard.render({ writer: core.writerStatus(), kits });
   }

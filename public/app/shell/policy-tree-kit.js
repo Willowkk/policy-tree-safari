@@ -19,16 +19,19 @@
     },
     storageKey: () => window.PreviewRuntime.storageKey,
     getStatusSummary: () => core.getStatusSummary(),
-    // Two lines for the Hub row: what needs attention now, then the ledger.
-    statusLines() {
+    // The Hub row renders parts, not one string: numbers get the kit's accent
+    // colour, everything else stays quiet grey.
+    statusLine() {
       const summary = core.getStatusSummary();
-      if (!summary.activeNodesCount) return { primary: '还没有国策', secondary: '今日可点亮', alert: false };
-      const primary = summary.needsNightlyConfirm ? '昨晚待确认' : summary.dailyAllowanceLeft ? '今日可点亮' : '今日已点亮';
-      return { primary, secondary: `进行中 ${summary.activeNodesCount} 条 · 最长 ${summary.maxMaintainedRound} 天`, alert: summary.needsNightlyConfirm };
+      if (!summary.activeNodesCount) return { alert: false, parts: [{ text: '还没有国策' }, { text: '今日可点亮' }] };
+      const state = summary.needsNightlyConfirm ? '今日待确认' : summary.dailyAllowanceLeft ? '今日可点亮' : '今日已点亮';
+      return {
+        alert: summary.needsNightlyConfirm,
+        parts: [{ count: summary.activeNodesCount, text: '项生效' }, { text: state }],
+      };
     },
     statusLabel() {
-      const lines = this.statusLines();
-      return [lines.primary, lines.secondary].filter(Boolean).join(' · ');
+      return this.statusLine().parts.map(part => [part.label, part.count, part.text].filter(value => value !== undefined && value !== '').join(' ')).join(' · ');
     },
     exportData: () => core.exportData(),
     validateAndImportData(data, { dryRun = false } = {}) {

@@ -1,6 +1,40 @@
 (function () {
   'use strict';
 
+  // Badges are inline so the Hub adds no files to public/. Unknown kits fall back
+  // to a neutral mark instead of borrowing another kit's identity.
+  const BADGES = {
+    policy_tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.3"/><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M12 7.4v3.1M6 15.7v-2.2a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v2.2"/></svg>',
+    sacred_seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5v8"/><path d="M5 11.5h13.5"/><path d="M17.5 11.5v8"/><path d="M8 11.5v6"/></svg>',
+  };
+
+  function badge(id) {
+    const node = document.createElement('span');
+    node.className = 'cvpd-badge';
+    node.setAttribute('aria-hidden', 'true');
+    if (BADGES[id]) node.innerHTML = BADGES[id];
+    else node.textContent = '•';
+    return node;
+  }
+
+  function statusLine({ alert, parts = [] }) {
+    const line = document.createElement('span');
+    line.className = alert ? 'cvpd-row-status is-alert' : 'cvpd-row-status';
+    parts.forEach((part, index) => {
+      if (index) line.append(document.createTextNode(' · '));
+      if (part.label) line.append(document.createTextNode(part.label + ' '));
+      if (part.count !== '' && part.count != null) {
+        const number = document.createElement('span');
+        number.className = 'cvpd-num';
+        number.textContent = part.count;
+        line.append(number);
+        if (part.text) line.append(document.createTextNode(' '));
+      }
+      if (part.text) line.append(document.createTextNode(part.text));
+    });
+    return line;
+  }
+
   function create(root, { onExport, onImportFile, onConfirmImport, onCancelImport, onCheckUpdate }) {
     root.classList.add('cvp-dashboard');
     root.innerHTML = `
@@ -23,7 +57,6 @@
           </div>
           <p class="cvpd-message" data-cvp="message" role="status" hidden></p>
           <p class="cvpd-update" data-cvp="updateStatus" role="status" hidden></p>
-          <p class="cvpd-note">数据仅保存在本机。备份包含当前树、过往轮次、维护与修改记录、成长观察、候选库，以及全部座位的主链、预约链、判例和历史。</p>
         </section>
 
         <dialog class="cvpd-dialog" data-cvp="review" aria-labelledby="cvpd-review-heading">
@@ -77,24 +110,22 @@
         field.kits.replaceChildren(empty);
         return;
       }
-      const rows = kits.map(({ name, href, primary, secondary, alert }) => {
+      const rows = kits.map(kit => {
         const row = document.createElement('a');
         row.className = 'cvpd-row';
-        row.href = href;
+        row.href = kit.href;
+        if (kit.id) row.dataset.kit = kit.id;
         const main = document.createElement('span');
         main.className = 'cvpd-row-main';
         const title = document.createElement('span');
         title.className = 'cvpd-row-title';
-        title.textContent = name;
-        const status = document.createElement('span');
-        status.className = alert ? 'cvpd-row-status is-alert' : 'cvpd-row-status';
-        status.textContent = [primary, secondary].filter(Boolean).join(' · ');
-        main.append(title, status);
+        title.textContent = kit.name;
+        main.append(title, statusLine(kit));
         const chevron = document.createElement('span');
         chevron.className = 'cvpd-chevron';
         chevron.textContent = '›';
         chevron.setAttribute('aria-hidden', 'true');
-        row.append(main, chevron);
+        row.append(badge(kit.id), main, chevron);
         return row;
       });
       field.kits.replaceChildren(...rows);

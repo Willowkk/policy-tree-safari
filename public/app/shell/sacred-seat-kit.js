@@ -123,27 +123,22 @@
       const list = current();
       return { seats: list.length, violatedChains: list.reduce((total, seat) => total + Seats.violatedChains(seat), 0) };
     },
-    statusLines() {
+    statusLine() {
       try {
         const list = current();
-        if (!list.length) return { primary: '还没有座位', secondary: '', alert: false };
+        if (!list.length) return { alert: false, parts: [{ text: '还没有座位' }] };
         const highest = Math.max(...list.map(seat => seat.main.count));
         const violated = list.reduce((total, seat) => total + Seats.violatedChains(seat), 0);
+        const parts = [{ count: list.length, text: '个座位' }];
         // A top count of zero is not a record worth reporting; say nothing about
         // it and keep the row to the seat count plus any cleared chain.
-        const detail = [];
-        if (highest > 0) detail.push(`主链最高 #${highest}`);
-        if (violated) detail.push(`${violated} 条链已清零`);
-        return {
-          primary: `${list.length} 个座位`,
-          secondary: detail.join(' · '),
-          alert: violated > 0,
-        };
-      } catch (_) { return { primary: '', secondary: '', alert: false }; }
+        if (highest > 0) parts.push({ label: '主链', count: highest, text: '次' });
+        if (violated) parts.push({ text: `${violated} 条链已清零` });
+        return { alert: violated > 0, parts };
+      } catch (_) { return { alert: false, parts: [] }; }
     },
     statusLabel() {
-      const lines = this.statusLines();
-      return [lines.primary, lines.secondary].filter(Boolean).join(' · ');
+      return this.statusLine().parts.map(part => [part.label, part.count, part.text].filter(value => value !== undefined && value !== '').join(' ')).join(' · ');
     },
     exportData() {
       return { format: Seats.FORMAT, version: Seats.VERSION, seats: window.CvpValues.clone(current()) };

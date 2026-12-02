@@ -37,8 +37,8 @@ function fakeKit(id, overrides = {}) {
     unmount() { record.unmounts++; },
     storageKey: () => 'local:' + id,
     getStatusSummary: () => ({ nodes: 5 }),
-    statusLabel: () => '昨晚待确认 · 进行中 5 条 · 最长 12 天',
-    statusLines: () => ({ primary: '昨晚待确认', secondary: '进行中 5 条 · 最长 12 天', alert: true }),
+    statusLabel: () => '5 项生效 · 今日待确认',
+    statusLine: () => ({ alert: true, parts: [{ count: 5, text: '项生效' }, { text: '今日待确认' }] }),
     ...overrides,
   };
   return { kit, record };
@@ -391,7 +391,7 @@ test('the hub is the landing route and a kit route swaps the whole document', ()
   assert.equal(h.host.hidden, true);
   assert.equal(h.document.title, 'CVP Kits');
   assert.equal(h.calls.renders.length, 1);
-  assert.deepEqual(plain(h.calls.renders[0].kits), [{ name: 'PolicyTree', href: '#/kit/policy-tree', primary: '昨晚待确认', secondary: '进行中 5 条 · 最长 12 天', alert: true }]);
+  assert.deepEqual(plain(h.calls.renders[0].kits), [{ id: 'policy_tree', name: '国策树', href: '#/kit/policy-tree', alert: true, parts: [{ label: '', count: '5', text: '项生效' }, { label: '', count: '', text: '今日待确认' }] }]);
 
   h.go('#/kit/policy-tree');
   assert.equal(h.home.hidden, true);
@@ -450,29 +450,28 @@ test('a read-only window still browses kits but never runs the write boundary', 
 });
 
 test('returning to the Hub repaints the row with the kit status as of that click', () => {
-  let lines = { primary: '昨晚待确认', secondary: '进行中 5 条 · 最长 12 天', alert: true };
-  const tree = fakeKit('policy_tree', { statusLines: () => lines });
+  let line = { alert: true, parts: [{ count: 5, text: '项生效' }, { text: '今日待确认' }] };
+  const tree = fakeKit('policy_tree', { statusLine: () => line });
   const h = harness({ kits: [tree.kit] });
-  assert.equal(plain(h.calls.renders.at(-1).kits)[0].primary, '昨晚待确认');
+  assert.equal(plain(h.calls.renders.at(-1).kits)[0].parts[0].count, '5');
 
   h.go('#/kit/policy-tree');
   const mounted = h.calls.renders.length;
-  lines = { primary: '今日可点亮', secondary: '进行中 6 条 · 最长 12 天', alert: false };
+  line = { alert: false, parts: [{ count: 6, text: '项生效' }, { text: '今日可点亮' }] };
   assert.equal(h.calls.renders.length, mounted, 'a mounted kit does not repaint the hidden hub');
 
   h.go('#/');
   assert.equal(h.calls.renders.length, mounted + 1);
-  assert.deepEqual(plain(h.calls.renders.at(-1).kits)[0], { name: 'PolicyTree', href: '#/kit/policy-tree', primary: '今日可点亮', secondary: '进行中 6 条 · 最长 12 天', alert: false });
+  assert.deepEqual(plain(h.calls.renders.at(-1).kits)[0], { id: 'policy_tree', name: '国策树', href: '#/kit/policy-tree', alert: false, parts: [{ label: '', count: '6', text: '项生效' }, { label: '', count: '', text: '今日可点亮' }] });
 });
 
 test('a kit that cannot describe itself loses its status line, not the whole Hub', () => {
-  const broken = fakeKit('policy_tree', { statusLines() { throw new Error('状态读取失败'); } });
+  const broken = fakeKit('policy_tree', { statusLine() { throw new Error('状态读取失败'); } });
   const h = harness({ kits: [broken.kit] });
   assert.equal(h.home.hidden, false);
   const [card] = plain(h.calls.renders.at(-1).kits);
-  assert.equal(card.name, 'PolicyTree');
-  assert.equal(card.primary, '');
-  assert.equal(card.secondary, '');
+  assert.equal(card.name, '国策树');
+  assert.deepEqual(plain(card.parts), []);
   assert.equal(card.alert, false);
   h.go('#/kit/policy-tree');
   h.go('#/');
