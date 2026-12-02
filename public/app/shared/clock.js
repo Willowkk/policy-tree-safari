@@ -30,5 +30,22 @@
     return result.toISOString().slice(0, 10);
   }
   function dayDifference(from, to) { return Math.round((Date.parse(calendar(to) + 'T00:00:00Z') - Date.parse(calendar(from) + 'T00:00:00Z')) / DAY_MS); }
-  window.CvpClock = Object.freeze({ ZONE, DAY_MS, calendar, dayOf, today, shiftDay, dayDifference });
+
+  /* Policy Tree changes day at 12:00 Beijing time, not at midnight: the logical
+     day YYYY-MM-DD covers [YYYY-MM-DD 12:00, (YYYY-MM-DD+1) 11:59:59]. Shifting
+     the instant back twelve hours and reading the calendar date gives exactly
+     that, and keeps the change in one place.
+     Natural days (export filenames, display timestamps) keep using dayOf. */
+  const NOON_SHIFT_MS = 12 * 60 * 60 * 1000;
+  function businessDay(value, zone = ZONE) {
+    if (value == null || typeof value === 'boolean') fail('INVALID_DATE', '记录时间无效。');
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return calendar(value);
+    let date;
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(value)) date = new Date(value.replace(' ', 'T') + ':00+08:00');
+    else date = new Date(value);
+    if (!Number.isFinite(date.getTime())) fail('INVALID_DATE', '记录时间无效。');
+    return dayOf(new Date(date.getTime() - NOON_SHIFT_MS), zone);
+  }
+
+  window.CvpClock = Object.freeze({ ZONE, DAY_MS, calendar, dayOf, today, shiftDay, dayDifference, businessDay });
 }());

@@ -95,7 +95,10 @@
     if (raw.legacyMaintenanceUnknown !== undefined && typeof raw.legacyMaintenanceUnknown !== 'boolean') fail('旧版维护状态标记无效。');
     result.activatedAt = timestamp(raw.activatedAt, '点亮时间');
     const zone = raw.legacyTimezone || raw.timezone || 'Asia/Shanghai';
-    const started = businessDay(result.activatedAt, zone);
+    const persistedActivation = Array.isArray(raw.confirmations)
+      ? raw.confirmations.find(item => item && item.activation === true && typeof item.day === 'string')
+      : null;
+    const started = persistedActivation ? calendar(persistedActivation.day, '维护日期') : businessDay(result.activatedAt, zone);
     if (asOf && started > asOf) fail('点亮时间不能晚于备份日期。');
     result.changes = array(raw.changes === undefined ? [] : raw.changes, '修改记录', 10000).map(change);
     if (asOf && result.changes.some(item => businessDay(item.at, zone) > asOf)) fail('修改记录不能来自未来。');
@@ -112,7 +115,7 @@
         if (item.maintenanceAt !== undefined) {
           record.maintenanceAt = timestamp(item.maintenanceAt, '维护登记时间');
           const confirmedOn = businessDay(record.maintenanceAt, zone);
-          if (confirmedOn !== shiftDay(record.day, 1) || (asOf && confirmedOn > asOf)) fail('昨晚维护的登记日期无效。');
+          if (confirmedOn !== shiftDay(record.day, 1) || (asOf && confirmedOn > asOf)) fail('维护登记的日期无效。');
         }
         if (item.alsoRecordedAt !== undefined) record.alsoRecordedAt = array(item.alsoRecordedAt, '其他确认时间', 100).map(value => { const at = timestamp(value); const day = businessDay(at, zone); if (day < record.day || day > shiftDay(record.day, 1) || (asOf && day > asOf)) fail('其他维护确认时间无效。'); return at; });
         return record;
@@ -408,7 +411,13 @@
       if (source.latestObservedAt !== undefined) {
         result.maintenance.latestObservedAt = timestamp(source.latestObservedAt, '最近检查时刻');
         const observed = businessDay(source.latestObservedAt);
-        if (observed > asOf || (source.latestObservedDay && observed !== source.latestObservedDay)) fail('最近检查时刻与业务日期不一致。');
+        const logical = window.CvpClock.businessDay(source.latestObservedAt);
+        // This instant is written under the noon rule, so its own day bound is
+        // the logical day; the natural day only serves older records.
+        if (logical > asOf && observed > asOf) fail('最近检查时刻晚于备份日期。');
+        if (source.latestObservedDay && observed !== source.latestObservedDay && logical !== source.latestObservedDay) {
+          fail('最近检查时刻与业务日期不一致。');
+        }
       }
       if (source.lastMissedSettlement !== undefined) {
         const missed = object(source.lastMissedSettlement, '漏维护结算');

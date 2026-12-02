@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   function now() { return new Date().toISOString(); }
-  function day() { return window.PreviewLedger.today(now()); }
+  // Natural Beijing calendar day: used for filenames and display, never for the
+  // tree's noon-based logical day.
+  function day() { return window.CvpClock.dayOf(now()); }
   window.PreviewRuntime = {
     now, day, production: true, audit: false,
     storageKey: 'policy-tree:local:v1',

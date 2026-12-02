@@ -20,7 +20,7 @@
     const raw = String(value); if (!raw.includes('T')) return raw;
     return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(raw));
   };
-  function refreshClock() { TODAY = R.day(); yesterday = shiftDay(TODAY, -1); if($('observation-date'))$('observation-date').max=TODAY; const ending=dialog?.querySelector('[data-core-form=violate] input[name=day]');if(ending)ending.max=TODAY; }
+  function refreshClock() { TODAY = L.today(clock()); yesterday = shiftDay(TODAY, -1); if($('observation-date'))$('observation-date').max=TODAY; const ending=dialog?.querySelector('[data-core-form=violate] input[name=day]');if(ending)ending.max=TODAY; }
   function event(state, type, node, at, extra = {}) {
     state.treeHistory.push({ id: uid(), type, at, day: dayOf(at), ...(node ? { policyId: node.id, policyName: node.name } : {}), ...extra });
   }
@@ -68,7 +68,7 @@
     return nodes.some(node => dayOf(node.activatedAt) <= target) ? 'pending' : 'none';
   }
   function getStatusSummary() {
-    const day = R.day(), nightly = nightlyStatus(day);
+    const day = L.today(clock()), nightly = nightlyStatus(day);
     const pillars = { ability: 0, vitality: 0, presence: 0 };
     for (const node of nodes) if (!node.directionUnassigned) pillars[node.direction]++;
     let maxMaintainedRound = 0;
@@ -131,7 +131,7 @@
     const nightly = nightlyStatus(TODAY);
     const confirmed = nightly === 'confirmed', eligible = nightly === 'pending';
     const legacyNotice = nodes.some(node=>node.legacyMaintenanceUnknown) ? '<p class="core-note" style="margin:0 0 20px">旧版没有逐日维护记录，历史天数标为未知。新维护规则从升级当天启用。</p>' : '';
-    $('today-view').innerHTML = `<header class="page-heading core-menu-title"><h1>今日</h1><button type="button" class="text" data-core-action="toggle-library" aria-expanded="${libraryOpen}">候选库</button></header>${legacyNotice}<div class="quiet-card"><h2>昨晚的维护</h2><p>${dateLabel(yesterday)}</p><button type="button" class="primary" data-core-action="maintain" ${confirmed || !eligible ? 'disabled' : ''}>${confirmed ? dateLabel(yesterday) + '已确认' : eligible ? '昨晚全部维护成功' : '昨晚没有需维护的节点'}</button></div><div class="quiet-card core-trial">${activated ? `<h2>${esc(activated.policyName)}</h2><p>${esc(nodes.find(node => node.id === activated.policyId)?.rule || '本轮已经结束，点亮历史保留。')}</p><button type="button" class="primary" disabled>今天已点亮</button>` : trial ? `<h2>${esc(trial.name)}</h2><p>${esc(trial.rule)}</p><div class="core-actions"><button type="button" class="primary" data-core-action="${trial.trialDate !== TODAY ? 'continue-trial' : 'place-node'}">${trial.trialDate !== TODAY ? '今天继续尝试' : '我做到了'}</button><button type="button" class="text" data-core-action="switch-trial">换一条</button></div>` : `<h2>选择一条候选</h2><div class="core-actions"><button type="button" class="primary" data-core-action="open-library">选择</button></div>`}</div><section class="preview-library" id="core-library" ${libraryOpen ? '' : 'hidden'}><div class="core-library-head"><h2>候选库</h2><button type="button" class="text" data-core-action="new-candidate">写一条</button></div>${library.filter(item => item.status === 'ready').map(item => `<div class="core-row"><button type="button" class="core-choice" data-core-action="choose-candidate" data-id="${esc(item.id)}" ${usedToday() ? 'disabled' : ''}>${esc(item.name)}<small>${names[item.direction]}</small></button><button type="button" class="text" data-core-action="edit-candidate" data-id="${esc(item.id)}">修改</button></div>`).join('') || '<p class="core-note">暂无候选</p>'}${['draft', 'returned'].map(status => { const items = library.filter(item => item.status === status); return items.length ? `<details class="core-disclosure"><summary>${status === 'draft' ? '草稿' : '已退回'}</summary>${items.map(item => `<div class="core-row"><button type="button" class="core-choice" data-core-action="${status === 'draft' ? 'edit-candidate' : 'restore-candidate'}" data-id="${esc(item.id)}">${esc(item.name || '未命名')}<small>${status === 'draft' ? '继续填写' : '放回候选库'}</small></button>${status === 'returned' ? `<button type="button" class="text" data-core-action="reflect-archive" data-id="${esc(item.sourceRoundId || '')}">复盘</button>` : `<button type="button" class="text core-danger" data-core-action="delete-draft" data-id="${esc(item.id)}">删除</button>`}</div>`).join('')}</details>` : ''; }).join('')}</section>`;
+    $('today-view').innerHTML = `<header class="page-heading core-menu-title"><h1>今日</h1><button type="button" class="text" data-core-action="toggle-library" aria-expanded="${libraryOpen}">候选库</button></header>${legacyNotice}<div class="quiet-card"><h2>维护确认</h2><p>${dateLabel(yesterday)}</p><button type="button" class="primary" data-core-action="maintain" ${confirmed || !eligible ? 'disabled' : ''}>${confirmed ? dateLabel(yesterday) + ' 已确认' : eligible ? dateLabel(yesterday) + ' 已维护' : dateLabel(yesterday) + ' 无需维护'}</button></div><div class="quiet-card core-trial">${activated ? `<h2>${esc(activated.policyName)}</h2><p>${esc(nodes.find(node => node.id === activated.policyId)?.rule || '本轮已经结束，点亮历史保留。')}</p><button type="button" class="primary" disabled>今天已点亮</button>` : trial ? `<h2>${esc(trial.name)}</h2><p>${esc(trial.rule)}</p><div class="core-actions"><button type="button" class="primary" data-core-action="${trial.trialDate !== TODAY ? 'continue-trial' : 'place-node'}">${trial.trialDate !== TODAY ? '今天继续尝试' : '我做到了'}</button><button type="button" class="text" data-core-action="switch-trial">换一条</button></div>` : `<h2>选择一条候选</h2><div class="core-actions"><button type="button" class="primary" data-core-action="open-library">选择</button></div>`}</div><section class="preview-library" id="core-library" ${libraryOpen ? '' : 'hidden'}><div class="core-library-head"><h2>候选库</h2><button type="button" class="text" data-core-action="new-candidate">写一条</button></div>${library.filter(item => item.status === 'ready').map(item => `<div class="core-row"><button type="button" class="core-choice" data-core-action="choose-candidate" data-id="${esc(item.id)}" ${usedToday() ? 'disabled' : ''}>${esc(item.name)}<small>${names[item.direction]}</small></button><button type="button" class="text" data-core-action="edit-candidate" data-id="${esc(item.id)}">修改</button></div>`).join('') || '<p class="core-note">暂无候选</p>'}${['draft', 'returned'].map(status => { const items = library.filter(item => item.status === status); return items.length ? `<details class="core-disclosure"><summary>${status === 'draft' ? '草稿' : '已退回'}</summary>${items.map(item => `<div class="core-row"><button type="button" class="core-choice" data-core-action="${status === 'draft' ? 'edit-candidate' : 'restore-candidate'}" data-id="${esc(item.id)}">${esc(item.name || '未命名')}<small>${status === 'draft' ? '继续填写' : '放回候选库'}</small></button>${status === 'returned' ? `<button type="button" class="text" data-core-action="reflect-archive" data-id="${esc(item.sourceRoundId || '')}">复盘</button>` : `<button type="button" class="text core-danger" data-core-action="delete-draft" data-id="${esc(item.id)}">删除</button>`}</div>`).join('')}</details>` : ''; }).join('')}</section>`;
   }
   function candidateEditor(item) {
     candidateDraft = item ? clone(item) : { id: uid(), name: '', rule: '', direction: treeDirection === 'all' ? 'ability' : treeDirection, related: [], status: 'draft', suggestedParentId: null };
@@ -181,7 +181,7 @@
     const before = snapshotState();
     if (commit((state, at) => L.maintain(state, at), { settleFirst: false })) {
       const closed = lastState.archived.length > before.archived.length;
-      if (!closed && lastState.treeHistory.length > before.treeHistory.length) toast('昨晚的维护已确认');
+      if (!closed && lastState.treeHistory.length > before.treeHistory.length) toast('维护已确认');
     }
   }
   function mergeImport(local, incoming, at, emptyRestore) {
@@ -303,7 +303,7 @@
   window.addEventListener('pagehide',()=>writer.release());
   window.addEventListener('storage', inputEvent => { if (inputEvent.key === R.storageKey || inputEvent.key === null) reloadSaved(); });
   window.addEventListener('preview:clock-change', () => { if(!writer.canWrite())requestWriter();else boundary(); });
-  window.setInterval(() => { if (!loading && R.day() !== TODAY) boundary(); }, 30000);
+  window.setInterval(() => { if (!loading && L.today(clock()) !== TODAY) boundary(); }, 30000);
   window.PreviewCore = {
     snapshot: snapshotState, beforeInteraction: boundary, addObservation, error: () => issue,
     getStatusSummary, writerStatus, subscribe, validateImport, importData, exportData,

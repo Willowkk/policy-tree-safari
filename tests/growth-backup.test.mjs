@@ -158,10 +158,10 @@ test('legacy formal/cloud migration preserves saved facts and counters without r
 
 test('ledger missed-day closure round trips and rejects stale resurrection', () => {
   const { B, L } = api(); const local = state();
-  const settled = L.settle(local, '2026-10-27T08:00:00+08:00');
+  const settled = L.settle(local, '2026-10-27T12:00:00+08:00');
   const saved = B.parse(B.serialize(settled));
   assert.equal(saved.nodes.length, 0); assert.equal(saved.archived[0].endedAt, '2026-10-25');
-  assert.equal(Date.parse(saved.archived[0].recordedAt), Date.parse('2026-10-27T08:00:00+08:00'));
+  assert.equal(Date.parse(saved.archived[0].recordedAt), Date.parse('2026-10-27T12:00:00+08:00'));
   assert.equal(saved.archived[0].confirmations.length, 3); assert.equal(saved.archived[0].days, 3);
   assert.equal(B.merge(saved, local).nodes.length, 0);
 });

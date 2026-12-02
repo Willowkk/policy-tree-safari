@@ -1,5 +1,7 @@
 # CVP Kits · Policy Tree
 
+> Collaborators and agents: read [`AGENTS.md`](AGENTS.md) first — red lines, commands and known traps live there.
+
 [简体中文](README_CN.md) · [Product design](Design_EN.md) · [Open app](https://willowkk.github.io/policy-tree-safari/)
 
 A personal workbench PWA with no login and local storage. The Hub organizes entry points by kit and currently ships two: **Policy Tree** (v0.5 core) and **Sacred Seats**. They keep separate records and separate backup keys while sharing one write lock. There is no automatic sync, account binding, system reminder, focus timer, or reservation scheduling.
@@ -24,7 +26,7 @@ Every section below describes behaviour inside Policy Tree.
 
 Prepare a name and free-text rule in Candidate Library, retaining Draft and Returned items. Choose one trial, practice it, select “I did it,” explicitly choose an active parent or top level, and activate.
 
-- Days change at midnight in **Asia/Shanghai**. Activate at most one node daily; adding a node every day is optional.
+- Days change at **noon** in **Asia/Shanghai**: logical day D covers D 12:00 to D+1 11:59:59, so an early-morning activation still belongs to the previous day. Activate at most one node daily. Export filenames always use the natural calendar date.
 - Top-level, child, and rebuilt rounds all consume the allowance. Ending it on the activation day does not refund it.
 - A new round starts at1. Later counts require genuine consecutive confirmation evidence, without automatic calendar growth.
 - **“All maintained last night”** confirms every node active before last night's sleep, across all directions. Today's new activations are excluded from that confirmation; the same date never counts twice.
@@ -127,4 +129,4 @@ POLICY_TREE_BASE=/policy-tree-safari/ npm run preview
 
 The entry is [index.html](index.html), the kit shell is in [public/app/shell](public/app/shell/) (registry, Hub, backup envelope, routing), business modules are in [public/app](public/app/), and output is `dist/`. Use HTTP/HTTPS; double-clicking build files is not an installation method. GitHub Actions retains the original Pages address.
 
-The project passes **272/272** tests: 6 for the registry contract, 12 for the Hub, 31 for routing and import, 8 for the write lock, 8 for the multi-key commit, 7 for the seat domain, 6 for the A1 migration, 9 for the seat kit, and 3 for page structure. The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Sections 13 and 14](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.
+The project passes **215/215** tests: the kit shell (registry, Hub, routing and import, write lock, multi-key commit), the seat domain and A1 migration, the seat kit, page structure, and the tree's noon day boundary (12:00 turnover, upgrade-window clamp, real clock reversal still rejected). The project-path build verifies the deployed shell and its offline assets. See [Design_EN.md Sections 13 and 14](Design_EN.md); GitHub Actions records publication after a main push. Physical iPhone Home Screen installation, system sharing, and file restoration remain untested.

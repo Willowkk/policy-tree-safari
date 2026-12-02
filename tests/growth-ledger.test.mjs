@@ -36,11 +36,14 @@ function fixture() {
 }
 function deepFreeze(value) { if (value && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; }
 
-test('business dates use Shanghai midnight, validate real dates and shift across months', () => {
+test('business days change at Shanghai noon, validate real dates and shift across months', () => {
   assert.equal(ledger.today('2026-10-25T15:59:59Z'), '2026-10-25');
-  assert.equal(ledger.today('2026-10-25T16:00:00Z'), '2026-10-26');
+  assert.equal(ledger.today('2026-10-25T16:00:00Z'), '2026-10-25', '00:00 CST no longer turns the day over');
+  assert.equal(ledger.today('2026-10-26T03:59:59Z'), '2026-10-25', '11:59:59 CST is still the previous day');
+  assert.equal(ledger.today('2026-10-26T04:00:00Z'), '2026-10-26', '12:00 CST turns the day over');
   assert.equal(ledger.dayOf('2026-10-25T16:30:00Z', 'UTC'), '2026-10-25');
-  assert.equal(ledger.dayOf('2026-10-26 00:30'), '2026-10-26');
+  assert.equal(ledger.dayOf('2026-10-26 00:30'), '2026-10-25', 'an early morning label belongs to the previous day');
+  assert.equal(ledger.dayOf('2026-10-26 12:00'), '2026-10-26');
   assert.equal(ledger.shiftDay('2026-11-01', -1), '2026-10-31');
   assert.equal(ledger.shiftDay('2028-02-28', 1), '2028-02-29');
   assert.throws(() => ledger.shiftDay('2026-02-30', 1), error => error.code === 'INVALID_DATE');
@@ -68,9 +71,44 @@ test('the pending day remains available until midnight without growing any node'
   assert.equal(input.nodes[0].days, 99);
 });
 
+test('00:00 and 11:59:59 no longer trigger settlement; 12:00 does', () => {
+  const input = fixture();
+  for (const when of ['2026-10-27T00:00:00+08:00', '2026-10-27T11:59:59+08:00']) {
+    const result = ledger.settle(input, when);
+    assert.equal(result.nodes.length, 3, when + ' still belongs to 10-26');
+    assert.equal(result.archived.length, 1, when + ' archives nothing new');
+  }
+  const closed = ledger.settle(input, '2026-10-27T12:00:00+08:00');
+  assert.equal(closed.nodes.length, 0, 'noon turns the day over and the missed day settles');
+  assert.equal(closed.archived.length, 4);
+});
+
+test('the upgrade window clamps instead of reporting a reversed clock', () => {
+  const input = fixture();
+  // Written this morning under the old midnight rule: it claims 10-26 while the
+  // wall clock is still 10-26 and the noon rule says 10-25.
+  input.maintenance.latestObservedDay = '2026-10-26';
+  input.maintenance.latestObservedAt = '2026-10-26T09:00:00+08:00';
+  const result = ledger.settle(input, '2026-10-26T10:00:00+08:00');
+  assert.equal(result.nodes.length, 3, 'nothing is archived during the clamp');
+  assert.equal(result.maintenance.latestObservedDay, '2026-10-26', 'the stored day is kept, not pushed back');
+});
+
+test('a real clock reversal is still rejected, and so is a reversal that only looks like the upgrade window', () => {
+  const input = fixture();
+  input.maintenance.latestObservedDay = '2026-10-26';
+  input.maintenance.latestObservedAt = '2026-10-26T09:00:00+08:00';
+  assert.throws(() => ledger.settle(input, '2026-10-25T10:00:00+08:00'), error => error.code === 'CLOCK_REVERSED');
+
+  const farther = fixture();
+  farther.maintenance.latestObservedDay = '2026-10-28';
+  farther.maintenance.latestObservedAt = '2026-10-28T09:00:00+08:00';
+  assert.throws(() => ledger.settle(farther, '2026-10-27T10:00:00+08:00'), error => error.code === 'CLOCK_REVERSED');
+});
+
 test('one missed full day closes the whole tree with complete immutable archives and exact dates', () => {
   const input = deepFreeze(fixture()), before = JSON.stringify(input);
-  const result = ledger.settle(input, '2026-10-27T00:00:00+08:00');
+  const result = ledger.settle(input, '2026-10-27T12:00:00+08:00');
   assert.equal(result.nodes.length, 0);
   assert.equal(result.archived.length, 4);
   assert.equal(result.closedRounds.length, 3);
@@ -80,7 +118,7 @@ test('one missed full day closes the whole tree with complete immutable archives
   assert.deepEqual(plain(result.unrelatedFutureField), plain(input.unrelatedFutureField));
   const root = result.archived.find(item => item.id === 'root');
   assert.equal(root.endedAt, '2026-10-25');
-  assert.equal(root.recordedAt, '2026-10-26T16:00:00.000Z');
+  assert.equal(root.recordedAt, '2026-10-27T04:00:00.000Z');
   assert.equal(root.missedSubmissionDate, '2026-10-26');
   assert.equal(root.triggeredByMissingDate, '2026-10-25');
   assert.equal(root.lastConfirmedDate, '2026-10-24');
@@ -155,15 +193,15 @@ test('a later activation never receives an end date before its own start during 
   assert.equal(late.elapsedCalendarDays, 1);
 });
 
-test('a legacy UTC label cannot move a Shanghai-today activation into last night', () => {
+test('a 00:30 activation belongs to the previous logical day, a midday one does not', () => {
   const input = fixture();
   input.nodes.push({ ...node('legacy-midnight', '2026-10-25', []), activatedAt: '2026-10-25T16:30:00Z', legacyTimezone: 'UTC', legacyMaintenanceUnknown: true });
   const confirmed = ledger.maintain(input, at('2026-10-26'));
   const current = confirmed.nodes.find(item => item.id === 'legacy-midnight');
-  assert.equal(current.days, 0);
-  assert.equal(current.confirmations.length, 0);
+  assert.equal(current.days, 1, '00:30 CST on the 26th is logical 10-25, so that day can still be confirmed');
+  assert.equal(current.confirmations.length, 1);
   const ended = ledger.settle(input, at('2026-10-27')).archived.find(item => item.id === 'legacy-midnight');
-  assert.equal(ended.endedAt, '2026-10-26');
+  assert.equal(ended.endedAt, '2026-10-25', 'it started on the 25th and never got past the first missed day');
   assert.equal(ended.triggeredByMissingDate, '2026-10-25');
 });
 
@@ -270,14 +308,14 @@ test('settled archives and closed markers survive the actual preview JSON backup
     archived: [], observations: [], seats: [], library: [], treeHistory: [],
     maintenance: { confirmedThrough: '2026-10-24', lastSubmittedOn: '2026-10-25', activationDates: ['2026-10-23'] },
   };
-  const settled = ledger.settle(input, '2026-10-27T00:00:00+08:00');
+  const settled = ledger.settle(input, '2026-10-27T12:00:00+08:00');
   const restored = context.window.PreviewBackup.parse(context.window.PreviewBackup.serialize(settled));
   assert.equal(restored.nodes.length, 0);
   assert.equal(restored.archived.length, 1);
   assert.equal(restored.closedRounds.length, 1);
   assert.equal(restored.archived[0].days, 2);
   assert.equal(restored.archived[0].endedAt, '2026-10-25');
-  assert.equal(restored.archived[0].recordedAt, '2026-10-26T16:00:00.000Z');
+  assert.equal(restored.archived[0].recordedAt, '2026-10-27T04:00:00.000Z');
   assert.deepEqual(plain(restored.archived[0].changes), plain(input.nodes[0].changes));
   assert.deepEqual(plain(restored.archived[0].reflections), plain(input.nodes[0].reflections));
 });

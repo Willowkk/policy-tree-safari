@@ -4,7 +4,11 @@
 
   // Business-day maths lives in shared/clock.js so a second kit can reuse it
   // without depending on Policy Tree's ledger. Messages and error codes match.
-  const { ZONE, DAY_MS, calendar, dayOf, today, shiftDay, dayDifference } = window.CvpClock;
+  // Policy Tree's day is the noon-shifted logical day; naturalDay stays available
+  // for the one place that must not shift (the upgrade-window check).
+  const { ZONE, DAY_MS, calendar, businessDay, dayOf: naturalDay, shiftDay, dayDifference } = window.CvpClock;
+  const dayOf = businessDay;
+  function today(nowISO) { return businessDay(nowISO, ZONE); }
   function fail(code, message) { const error = new Error(message); error.code = code; throw error; }
   function copy(value) {
     try { return JSON.parse(JSON.stringify(value)); }
@@ -16,7 +20,15 @@
     if (!Number.isFinite(date.getTime())) fail('INVALID_DATE', '实际结算时间无效。');
     return date.toISOString();
   }
-  function nodeDay(node) { return dayOf(node.activatedAt, node.legacyTimezone || ZONE); }
+  /* A node's activation day is a persisted fact, not something to re-derive:
+     every activation writes confirmations[0] = { day, activation: true }, and a
+     record created under the old midnight rule must keep the day it was written
+     with. Only records that never persisted one fall back to the natural day. */
+  function nodeDay(node) {
+    const activation = (node.confirmations || []).find(item => item && item.activation === true && item.day);
+    if (activation) return calendar(activation.day);
+    return naturalDay(node.activatedAt, node.legacyTimezone || ZONE);
+  }
   function dateSet(node, cutoffDay) {
     const start = nodeDay(node);
     return [...new Set((node.confirmations || []).map(item => calendar(item.day)).filter(day => day >= start && (!cutoffDay || day <= cutoffDay)))].sort();
@@ -50,15 +62,26 @@
   }
   function observe(state, nowISO) {
     const at = instant(nowISO), day = today(at), maintenance = state.maintenance;
+    let effective = day;
     for (const key of ['latestObservedDay', 'lastSubmittedOn', 'armedOn']) {
-      if (maintenance[key] && day < maintenance[key]) fail('CLOCK_REVERSED', '当前日期早于已保存的记录，已暂停操作，不能通过倒调时钟补签或恢复旧轮次。');
+      const stored = maintenance[key];
+      if (!stored || effective >= stored) continue;
+      // One-time upgrade window: a record written before the noon rule can carry
+      // tomorrow's date while the wall clock is still today. Clamp to the stored
+      // day instead of reporting a reversed clock or archiving a round; at noon
+      // the two agree again and this branch stops firing.
+      if (key === 'latestObservedDay' && naturalDay(at) === stored && dayDifference(day, stored) === 1) {
+        effective = stored;
+        continue;
+      }
+      fail('CLOCK_REVERSED', '当前日期早于已保存的记录，已暂停操作，不能通过倒调时钟补签或恢复旧轮次。');
     }
     if (maintenance.latestObservedAt && Date.parse(at) < Date.parse(instant(maintenance.latestObservedAt))) fail('CLOCK_REVERSED', '当前时间早于上次保存时间，已暂停操作；记录保持原样。');
-    if (maintenance.confirmedThrough && maintenance.confirmedThrough >= day) fail('INVALID_MAINTENANCE', '维护确认日期超出了昨天，已停止写入。');
-    maintenance.latestObservedDay = day;
+    if (maintenance.confirmedThrough && maintenance.confirmedThrough >= effective) fail('INVALID_MAINTENANCE', '维护确认日期不能晚于当前逻辑日，已停止写入。');
+    maintenance.latestObservedDay = effective;
     maintenance.latestObservedAt = at;
-    state.date = day;
-    return { at, day };
+    state.date = effective;
+    return { at, day: effective };
   }
   function hash(value) {
     let a = 2166136261, b = 2246822507;
@@ -99,7 +122,7 @@
     if (affected.some(node => closed.has(node.id))) fail('ROUND_ALREADY_CLOSED', '已经结束的轮次不能重新成为生效节点。');
     const snapshots = [];
     for (const node of affected) {
-      const start = dayOf(node.activatedAt, ZONE);
+      const start = nodeDay(node);
       if (start > recordedDay) fail('INVALID_DATE', '节点的点亮时间晚于当前日期，尚未结束或修改记录。');
       if (start > requestedEnd && type !== 'missed_maintenance') fail('INVALID_DATE', '结束日期早于受影响节点的点亮日，请分别处理这些轮次。');
       const endedAt = start > requestedEnd ? start : requestedEnd;
@@ -200,7 +223,7 @@
     // Today's maintenance window is always Shanghai's previous calendar day.
     // A legacy timezone labels old evidence; it cannot move an activation that
     // physically happened this morning into last night's eligible collection.
-    const affected = state.nodes.filter(node => dayOf(node.activatedAt, ZONE) <= target);
+    const affected = state.nodes.filter(node => nodeDay(node) <= target);
     if (!affected.length) return state;
     for (const node of affected) {
       node.confirmations ||= [];

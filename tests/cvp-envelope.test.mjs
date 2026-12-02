@@ -6,7 +6,7 @@ import { load } from './helpers/scripts.mjs';
 
 const key = 'policy-tree:local:v1';
 const beforeMidnight = '2026-10-26T04:00:00.000Z';
-const afterMidnight = '2026-10-26T16:00:00.000Z';
+const afterMidnight = '2026-10-27T04:00:00.000Z';
 const app = new URL('../public/app/', import.meta.url);
 // Frozen output of the retired React model, kept as bytes so the envelope tests
 // never depend on an implementation that no longer ships.

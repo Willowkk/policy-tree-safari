@@ -5,7 +5,7 @@
   // to a neutral mark instead of borrowing another kit's identity.
   const BADGES = {
     policy_tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.3"/><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M12 7.4v3.1M6 15.7v-2.2a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v2.2"/></svg>',
-    sacred_seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5v8"/><path d="M5 11.5h13.5"/><path d="M17.5 11.5v8"/><path d="M8 11.5v6"/></svg>',
+    sacred_seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.6 4.6 10 12"/><path d="M6 12h11.6"/><path d="M8.4 12l-1.4 7"/><path d="M16.2 12l1.4 7"/><path d="M7.7 16h8.9"/></svg>',
   };
 
   function badge(id) {
