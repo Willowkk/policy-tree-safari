@@ -47,5 +47,12 @@
     return dayOf(new Date(date.getTime() - NOON_SHIFT_MS), zone);
   }
 
-  window.CvpClock = Object.freeze({ ZONE, DAY_MS, calendar, dayOf, today, shiftDay, dayDifference, businessDay });
+  // Only the old midnight rule can have observed the current Beijing calendar
+  // day before noon. Keep that day until the new clock catches up; never borrow
+  // an arbitrary future day. Callers still check the actual instant for rollback.
+  function effectiveDay(at, previousDay) {
+    const logical = businessDay(at);
+    return previousDay && previousDay > logical && previousDay === dayOf(at) ? previousDay : logical;
+  }
+  window.CvpClock = Object.freeze({ ZONE, DAY_MS, calendar, dayOf, today, shiftDay, dayDifference, businessDay, effectiveDay });
 }());

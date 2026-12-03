@@ -15,9 +15,9 @@
     }
     if (!Number.isFinite(Date.parse(at))) fail('INVALID_MIGRATION_TIME', '当前时间无效，原记录未覆盖。');
     if (Date.parse(value.savedAt) > Date.parse(at)) fail('CLOCK_REVERSED', '当前时间早于本机记录，已暂停迁移，原记录保留。');
-    const B = window.PreviewBackup, L = window.PreviewLedger;
-    const day = L.today(at);
+    const B = window.PreviewBackup;
     const state = B.parse(originalRecord);
+    const day = window.CvpClock.effectiveDay(at, state.date);
     if (state.date > day) fail('CLOCK_REVERSED', '当前日期早于历史记录，已暂停迁移，原记录保留。');
     // Reflection events have exact text/times even when older node snapshots
     // did not yet carry a per-round reflection array. Keep them readable too.

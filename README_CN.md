@@ -129,4 +129,4 @@ POLICY_TREE_BASE=/policy-tree-safari/ npm run preview
 
 入口 [index.html](index.html)，套件壳 [public/app/shell](public/app/shell/)（注册表、启动台、备份信封、路由），业务模块 [public/app](public/app/)，产物 `dist/`；请通过 HTTP/HTTPS 访问，双击构建文件不是安装方式。GitHub Actions 沿用原 Pages 地址。
 
-测试 **215/215 通过**，项目路径构建验证通过。覆盖套件壳（注册表、启动台、路由与导入、写入锁、多键事务）、座位领域与 A1 迁移、座位套件、页面结构，以及国策树换日边界（中午 12:00、升级窗口钳制、真倒调时钟拒绝）。详细证据见 [Design.md 第 13、14 节](Design.md)，main 推送后的发布状态见 GitHub Actions。真实 iPhone 主屏幕安装、系统分享及文件恢复尚未实机验证。
+测试 **221/221 通过**（含 11:23 点亮、维护、导出与冷启动回归），项目路径构建验证通过。覆盖套件壳（注册表、启动台、路由与导入、写入锁、多键事务）、座位领域与 A1 迁移、座位套件、页面结构，以及国策树换日边界（中午 12:00、升级窗口钳制、真倒调时钟拒绝）。详细证据见 [Design.md 第 13、14 节](Design.md)，main 推送后的发布状态见 GitHub Actions。真实 iPhone 主屏幕安装、系统分享及文件恢复尚未实机验证。

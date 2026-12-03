@@ -20,9 +20,10 @@
     const raw = String(value); if (!raw.includes('T')) return raw;
     return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(raw));
   };
-  function refreshClock() { TODAY = L.today(clock()); yesterday = shiftDay(TODAY, -1); if($('observation-date'))$('observation-date').max=TODAY; const ending=dialog?.querySelector('[data-core-form=violate] input[name=day]');if(ending)ending.max=TODAY; }
+  function viewDay() { return window.CvpClock.effectiveDay(clock(), lastState?.maintenance.latestObservedDay); }
+  function refreshClock() { TODAY = viewDay(); yesterday = shiftDay(TODAY, -1); if($('observation-date'))$('observation-date').max=TODAY; const ending=dialog?.querySelector('[data-core-form=violate] input[name=day]');if(ending)ending.max=TODAY; }
   function event(state, type, node, at, extra = {}) {
-    state.treeHistory.push({ id: uid(), type, at, day: dayOf(at), ...(node ? { policyId: node.id, policyName: node.name } : {}), ...extra });
+    state.treeHistory.push({ id: uid(), type, at, day: state.date, registeredOn: state.date, ...(node ? { policyId: node.id, policyName: node.name } : {}), ...extra });
   }
   function createSeed() {
     return B.validate({date:TODAY,nodes:[],archived:[],observations:[],seats:[],library:[],treeHistory:[],closedRounds:[],maintenance:{confirmedThrough:'',lastSubmittedOn:null,activationDates:[],latestObservedDay:TODAY,latestObservedAt:clock()}});
@@ -36,7 +37,7 @@
   function clearError() { $('preview-save-error').hidden = true; issue = null; }
   // Seats belong to their own kit now; this view never reads or renders them.
   function applyState(next) {
-    lastState = clone(next); backupExtras = clone(next);
+    lastState = clone(next); backupExtras = clone(next); refreshClock();
     nodes.splice(0, nodes.length, ...clone(next.nodes)); archived.splice(0, archived.length, ...clone(next.archived)); observations.splice(0, observations.length, ...clone(next.observations));
     library.splice(0, library.length, ...clone(next.library)); treeHistory.splice(0, treeHistory.length, ...clone(next.treeHistory)); maintenance = clone(next.maintenance);
     if (!nodes.some(node => node.id === selectedNode)) selectedNode = null;
@@ -61,14 +62,14 @@
     return true;
   }
   function boundary() { if (loading) return false; return commit(state => state, {readOnly:true}); }
-  function usedToday(state = lastState, day = TODAY) { return !!state && (state.maintenance.activationDates.includes(day) || state.treeHistory.some(item => item.type === 'activated' && (item.day || dayOf(item.at)) === day) || [...state.nodes, ...state.archived].some(node => dayOf(node.activatedAt, node.legacyTimezone || 'Asia/Shanghai') === day)); }
+  function usedToday(state = lastState, day = state?.date) { return !!state && (state.maintenance.activationDates.includes(day) || state.treeHistory.some(item => item.type === 'activated' && (item.day || dayOf(item.at)) === day) || [...state.nodes, ...state.archived].some(node => L.nodeDay(node) === day)); }
   function nightlyStatus(day) {
     const target = shiftDay(day, -1);
-    if (treeHistory.some(item => item.type === 'maintained' && item.day === target && dayOf(item.at) === day)) return 'confirmed';
-    return nodes.some(node => dayOf(node.activatedAt) <= target) ? 'pending' : 'none';
+    if (treeHistory.some(item => item.type === 'maintained' && item.day === target && (item.registeredOn || window.CvpClock.dayOf(item.at)) === day)) return 'confirmed';
+    return nodes.some(node => L.nodeDay(node) <= target) ? 'pending' : 'none';
   }
   function getStatusSummary() {
-    const day = L.today(clock()), nightly = nightlyStatus(day);
+    const day = viewDay(), nightly = nightlyStatus(day);
     const pillars = { ability: 0, vitality: 0, presence: 0 };
     for (const node of nodes) if (!node.directionUnassigned) pillars[node.direction]++;
     let maxMaintainedRound = 0;
@@ -212,7 +213,7 @@
     showDialog('修改内容', `<form class="core-form" data-core-form="edit-node" data-id="${esc(id)}"><label for="core-edit-rule">内容</label><textarea id="core-edit-rule" name="rule" maxlength="20000" required>${esc(node.rule)}</textarea><label for="core-edit-direction">主要方向</label><select id="core-edit-direction" name="direction" required>${node.directionUnassigned ? '<option value="" disabled selected>选择方向</option>' : ''}${directions(node.directionUnassigned ? '' : node.direction)}</select><fieldset class="core-related"><legend>其他关联方向（选填）</legend>${Object.entries(names).map(([key, label]) => `<label><input type="checkbox" name="related" value="${key}" ${(node.related || []).includes(key) ? 'checked' : ''}> ${label}</label>`).join('')}</fieldset><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">保存</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`);
   }
   function choose(id) {
-    const saved=commit((state, at) => { if (usedToday(state)) fail('今天已经点亮过一条。'); const item = state.library.find(entry => entry.id === id); if (!item || item.status !== 'ready') fail('请重新选择候选。'); state.library.filter(entry => entry.status === 'trial').forEach(entry => entry.status = 'ready'); item.status = 'trial'; item.trialDate = dayOf(at); event(state, 'chosen', item, at); return state; });
+    const saved=commit((state, at) => { if (usedToday(state)) fail('今天已经点亮过一条。'); const item = state.library.find(entry => entry.id === id); if (!item || item.status !== 'ready') fail('请重新选择候选。'); state.library.filter(entry => entry.status === 'trial').forEach(entry => entry.status = 'ready'); item.status = 'trial'; item.trialDate = state.date; event(state, 'chosen', item, at); return state; });
     if(saved){libraryOpen = false; renderToday();}
   }
   policyTreeWorkspace.addEventListener('click', inputEvent => {
@@ -227,11 +228,11 @@
     if (action === 'switch-trial') { if (commit(state => { const trial = state.library.find(item => item.status === 'trial'); if (trial) trial.status = 'ready'; return state; })) { libraryOpen = true; renderToday(); } }
     if (action === 'restore-candidate') commit((state, at) => { const item = state.library.find(entry => entry.id === id); if (!item || item.status !== 'returned') fail('这条国策已不在退回列表。'); item.status = 'ready'; event(state, 'restored', item, at); return state; });
     if (action === 'delete-draft') { if (window.confirm('删除这条草稿？已点亮或归档的国策不会删除。')) commit(state => { const item = state.library.find(entry => entry.id === id); if (!item || item.status !== 'draft') fail('只能删除草稿。'); state.library = state.library.filter(entry => entry.id !== id); return state; }); }
-    if (action === 'continue-trial') commit((state, at) => { if (usedToday(state)) fail('今天已经点亮过一条。'); const trial = state.library.find(item => item.status === 'trial'); if (!trial) fail('请先选择候选。'); trial.trialDate = dayOf(at); event(state, 'chosen', trial, at); return state; });
+    if (action === 'continue-trial') commit((state, at) => { if (usedToday(state)) fail('今天已经点亮过一条。'); const trial = state.library.find(item => item.status === 'trial'); if (!trial) fail('请先选择候选。'); trial.trialDate = state.date; event(state, 'chosen', trial, at); return state; });
     if (action === 'place-node') placement();
     if (action === 'maintain') maintain();
     if (action === 'edit-node') openEdit(id);
-    if (action === 'violate') { const affected = affectedNodes(id); if (!affected.length) return; showDialog('记录违反', `<form class="core-form" data-core-form="violate" data-id="${esc(id)}"><p class="comparison">本轮将结束；完整内容、维护和修改记录归入过往轮次，结束后不能恢复本轮。</p><ul>${affected.map(node => `<li class="core-note">${esc(node.name)}</li>`).join('')}</ul><label for="core-ended-date">实际违反日期</label><input id="core-ended-date" name="day" type="date" value="${TODAY}" min="${dayOf(affected[0].activatedAt)}" max="${TODAY}" required><label for="core-violation-note">情况（选填）</label><textarea id="core-violation-note" name="note" maxlength="20000"></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">确认结束本轮</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
+    if (action === 'violate') { const affected = affectedNodes(id); if (!affected.length) return; showDialog('记录违反', `<form class="core-form" data-core-form="violate" data-id="${esc(id)}"><p class="comparison">本轮将结束；完整内容、维护和修改记录归入过往轮次，结束后不能恢复本轮。</p><ul>${affected.map(node => `<li class="core-note">${esc(node.name)}</li>`).join('')}</ul><label for="core-ended-date">实际违反日期</label><input id="core-ended-date" name="day" type="date" value="${TODAY}" min="${L.nodeDay(affected[0])}" max="${TODAY}" required><label for="core-violation-note">情况（选填）</label><textarea id="core-violation-note" name="note" maxlength="20000"></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">确认结束本轮</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
     if (action === 'reflect' || action === 'reflect-archive') { const node = snapshotDraftNode(id); if (!node) return; showDialog('复盘', `<form class="core-form" data-core-form="reflect" data-id="${esc(id)}"><p class="core-note">${esc(node.name)}</p><label for="core-reflection">复盘内容</label><textarea id="core-reflection" name="note" maxlength="20000" required></textarea><p class="core-error" data-core-error role="alert"></p><div class="core-actions"><button type="submit" class="primary">保存</button><button type="button" class="text" data-core-action="close-dialog">取消</button></div></form>`); }
     if (action === 'retry-storage') reloadSaved();
     if (action === 'raw-export') { try { const raw = localStorage.getItem(R.storageKey); if (!raw) return; const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); const link = document.createElement('a'); link.href = url; link.download = 'policy-tree-original-record.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); } catch (error) { showError(error); } }
@@ -242,12 +243,12 @@
     const result = commit((state, at) => {
       if (kind === 'activate') {
         if (usedToday(state)) fail('每天最多点亮一条，今天已经使用。');
-        const trial = state.library.find(item => item.status === 'trial'); if (!trial || trial.trialDate !== TODAY) fail('请重新从候选库选择今天的尝试。');
+        const trial = state.library.find(item => item.status === 'trial'); if (!trial || trial.trialDate !== state.date) fail('请重新从候选库选择今天的尝试。');
         const choice = String(data.get('parent') || ''); if (!choice) fail('请明确选择父节点或顶层。'); const parent = choice === '__root__' ? null : state.nodes.find(item => item.id === choice); if (choice !== '__root__' && !parent) fail('父节点已结束，请重新选择。');
         const related = clone(trial.related || []).filter(value => value !== trial.direction);
-        const node = { id: uid(), sourcePolicyId: trial.sourcePolicyId || (trial.sourceRoundId ? state.archived.find(item=>item.id===trial.sourceRoundId)?.sourcePolicyId || state.archived.find(item=>item.id===trial.sourceRoundId)?.legacyPolicy?.id || trial.sourceRoundId : trial.id), previousRoundId: trial.sourceRoundId || null, name: trial.name, rule: trial.rule, direction: trial.direction, related, parent: parent?.id || null, days: 1, activatedAt: at, confirmations: [{ day: TODAY, at, activation: true }], reflections: [], changes: [] };
-        if (!state.nodes.length) { state.maintenance.armedOn = TODAY; state.maintenance.lastSubmittedOn = TODAY; state.maintenance.confirmedThrough = yesterday; }
-        state.nodes.push(node); state.library = state.library.filter(item => item.id !== trial.id); state.maintenance.activationDates.push(TODAY); event(state, 'activated', node, at, { snapshot: clone(node) });
+        const node = { id: uid(), sourcePolicyId: trial.sourcePolicyId || (trial.sourceRoundId ? state.archived.find(item=>item.id===trial.sourceRoundId)?.sourcePolicyId || state.archived.find(item=>item.id===trial.sourceRoundId)?.legacyPolicy?.id || trial.sourceRoundId : trial.id), previousRoundId: trial.sourceRoundId || null, name: trial.name, rule: trial.rule, direction: trial.direction, related, parent: parent?.id || null, days: 1, activatedAt: at, confirmations: [{ day: state.date, at, registeredOn: state.date, activation: true }], reflections: [], changes: [] };
+        if (!state.nodes.length) { state.maintenance.armedOn = state.date; state.maintenance.lastSubmittedOn = state.date; state.maintenance.confirmedThrough = shiftDay(state.date, -1); }
+        state.nodes.push(node); state.library = state.library.filter(item => item.id !== trial.id); state.maintenance.activationDates.push(state.date); event(state, 'activated', node, at, { snapshot: clone(node) });
       }
       if (kind === 'edit-node') {
         const node = state.nodes.find(item => item.id === form.dataset.id); const rule = String(data.get('rule') || '').trim(), direction = String(data.get('direction') || '');
@@ -255,12 +256,12 @@
         if (!editExpected || node.rule !== editExpected.rule || node.direction !== editExpected.direction || JSON.stringify(node.related || []) !== JSON.stringify(editExpected.related || [])) fail('内容已在其他页面修改，请先复制文字后重新打开。');
         const related = data.getAll('related').filter(value => names[value] && value !== direction);
         if (rule !== node.rule || direction !== node.direction || JSON.stringify(related) !== JSON.stringify(node.related || []) || node.directionUnassigned) {
-          const change = { id: uid(), at, before: node.rule, after: rule, directionBefore: node.directionUnassigned ? null : node.direction, directionAfter: direction, relatedBefore: clone(node.related || []), relatedAfter: related };
+          const change = { id: uid(), at, registeredOn: state.date, before: node.rule, after: rule, directionBefore: node.directionUnassigned ? null : node.direction, directionAfter: direction, relatedBefore: clone(node.related || []), relatedAfter: related };
           node.changes ||= []; node.changes.push(change); event(state, 'edited', node, at, { ...change, note: direction !== node.direction || node.directionUnassigned ? '更新成长方向' : '' }); node.rule = rule; node.direction = direction; node.related = related; delete node.directionUnassigned;
         }
       }
       if (kind === 'violate') return L.closeRounds(state, [form.dataset.id], { recordedAt: at, endedAt: String(data.get('day')), reason: '记录违反，本轮结束', type: 'violate', sourceId: form.dataset.id, note: String(data.get('note') || '').trim() });
-      if (kind === 'reflect') { const node = [...state.nodes, ...state.archived].find(item => item.id === form.dataset.id); const note = String(data.get('note') || '').trim(); if (!node || !note) fail('请填写复盘内容。'); node.reflections ||= []; const item = { id: uid(), at, note }; node.reflections.push(item); event(state, 'reflection', node, at, { note }); }
+      if (kind === 'reflect') { const node = [...state.nodes, ...state.archived].find(item => item.id === form.dataset.id); const note = String(data.get('note') || '').trim(); if (!node || !note) fail('请填写复盘内容。'); node.reflections ||= []; const item = { id: uid(), at, registeredOn: state.date, note }; node.reflections.push(item); event(state, 'reflection', node, at, { note }); }
       return state;
     });
     if (!result) { formError(store.error()?.message || '尚未保存。'); return; }
@@ -268,9 +269,9 @@
   });
   function addObservation(item) {
     return commit((state, at) => {
-      if (!item.content.trim() || item.date > TODAY || !names[item.direction]) fail('请填写真实的观察内容和有效日期。');
+      if (!item.content.trim() || item.date > state.date || !names[item.direction]) fail('请填写真实的观察内容和有效日期。');
       const entry = clone(item); entry.recordedAt = at;
-      entry.links.forEach(link => { const ended = state.archived.find(node => node.id === link.id); if (ended && !link.archived) { link.archived = true; link.endedAt = ended.endedAt; link.recordedAt = ended.recordedAt; link.reason = ended.reason; } });
+      entry.links.forEach(link => { const ended = state.archived.find(node => node.id === link.id); if (ended && !link.archived) { link.archived = true; link.endedAt = ended.endedAt; link.recordedAt = ended.recordedAt; if (ended.recordedOn) link.recordedOn = ended.recordedOn; link.reason = ended.reason; } });
       state.observations.unshift(entry); return state;
     });
   }
@@ -303,7 +304,7 @@
   window.addEventListener('pagehide',()=>writer.release());
   window.addEventListener('storage', inputEvent => { if (inputEvent.key === R.storageKey || inputEvent.key === null) reloadSaved(); });
   window.addEventListener('preview:clock-change', () => { if(!writer.canWrite())requestWriter();else boundary(); });
-  window.setInterval(() => { if (!loading && L.today(clock()) !== TODAY) boundary(); }, 30000);
+  window.setInterval(() => { if (!loading && viewDay() !== TODAY) boundary(); }, 30000);
   window.PreviewCore = {
     snapshot: snapshotState, beforeInteraction: boundary, addObservation, error: () => issue,
     getStatusSummary, writerStatus, subscribe, validateImport, importData, exportData,

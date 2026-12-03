@@ -80,6 +80,15 @@
     if (/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/.test(raw)) return calendar(raw.slice(0, 10));
     try { return calendar(dayAt(raw, zone)); } catch (_) { fail('记录的业务日期或时区无效。'); }
   }
+  // Unmarked registration/settlement instants in released backups used the
+  // midnight rule. New writes persist their *effective* day: it outlives the
+  // one-morning clamp and remains unambiguous after export, reload and merge.
+  function recordedDay(at, on, zone) {
+    if (on === undefined) return businessDay(at, zone); // historical natural day
+    const saved = calendar(on, '登记业务日');
+    if (window.CvpClock.effectiveDay(at, saved) !== saved) fail('登记业务日与实际时刻不一致。');
+    return saved;
+  }
   function node(raw, archived = false, asOf = null) {
     object(raw, '国策节点');
     const result = copy(raw);
@@ -101,23 +110,23 @@
     const started = persistedActivation ? calendar(persistedActivation.day, '维护日期') : businessDay(result.activatedAt, zone);
     if (asOf && started > asOf) fail('点亮时间不能晚于备份日期。');
     result.changes = array(raw.changes === undefined ? [] : raw.changes, '修改记录', 10000).map(change);
-    if (asOf && result.changes.some(item => businessDay(item.at, zone) > asOf)) fail('修改记录不能来自未来。');
+    if (asOf && result.changes.some(item => recordedDay(item.at, item.registeredOn, zone) > asOf)) fail('修改记录不能来自未来。');
     if (raw.confirmations !== undefined) {
       result.confirmations = array(raw.confirmations, '维护确认', 100000).map(item => {
         object(item, '维护确认');
         const record = { ...copy(item), day: calendar(item.day, '维护日期'), at: timestamp(item.at, '维护登记时间') };
         if (item.activation !== undefined && typeof item.activation !== 'boolean') fail('点亮确认标记无效。');
         if (item.status !== undefined && item.status !== 'success' && item.status !== 'maintained') fail('维护确认状态无效。');
-        const registered = businessDay(record.at, zone);
+        const registered = recordedDay(record.at, item.registeredOn, zone);
         if (record.day < started || registered < record.day || (asOf && (record.day > asOf || registered > asOf))) fail('维护确认不能早于点亮、早于维护日期或晚于备份日期。');
         if (record.activation === true && (record.day !== started || registered !== started)) fail('点亮确认只能记录本轮点亮当天。');
         if (!record.activation && registered > shiftDay(record.day, 1)) fail('维护记录不能补签已经漏过的日期。');
         if (item.maintenanceAt !== undefined) {
           record.maintenanceAt = timestamp(item.maintenanceAt, '维护登记时间');
-          const confirmedOn = businessDay(record.maintenanceAt, zone);
+          const confirmedOn = recordedDay(record.maintenanceAt, item.maintenanceOn, zone);
           if (confirmedOn !== shiftDay(record.day, 1) || (asOf && confirmedOn > asOf)) fail('维护登记的日期无效。');
         }
-        if (item.alsoRecordedAt !== undefined) record.alsoRecordedAt = array(item.alsoRecordedAt, '其他确认时间', 100).map(value => { const at = timestamp(value); const day = businessDay(at, zone); if (day < record.day || day > shiftDay(record.day, 1) || (asOf && day > asOf)) fail('其他维护确认时间无效。'); return at; });
+        if (item.alsoRecordedAt !== undefined) record.alsoRecordedAt = array(item.alsoRecordedAt, '其他确认时间', 100).map(value => { const at = timestamp(value); const day = recordedDay(at, item.alsoRecordedOn?.[at], zone); if (day < record.day || day > shiftDay(record.day, 1) || (asOf && day > asOf)) fail('其他维护确认时间无效。'); return at; });
         return record;
       }).sort((a, b) => a.day.localeCompare(b.day));
       if (new Set(result.confirmations.map(item => item.day)).size !== result.confirmations.length) fail('同一轮的维护日期重复。');
@@ -136,7 +145,7 @@
     if (raw.reflections !== undefined) result.reflections = array(raw.reflections, '节点复盘', 10000).map(item => {
       object(item, '节点复盘');
       const record = { ...copy(item), at: timestamp(item.at, '复盘时间'), note: text(item.note, '复盘内容') };
-      if (asOf && businessDay(record.at, zone) > asOf) fail('复盘记录不能来自未来。');
+      if (asOf && recordedDay(record.at, record.registeredOn, zone) > asOf) fail('复盘记录不能来自未来。');
       return record;
     });
     if (raw.sourcePolicyId !== undefined) result.sourcePolicyId = id(raw.sourcePolicyId, '来源国策 ID');
@@ -149,7 +158,7 @@
       if (result.confirmations.some(item => item.day > ended || (item.day === ended && (!item.activation || item.maintenanceAt)))) fail('结束日期与已经确认成功的维护相矛盾。');
       if (raw.recordedAt !== undefined) {
         result.recordedAt = timestamp(raw.recordedAt, '实际结算时间');
-        const recorded = businessDay(result.recordedAt, zone);
+        const recorded = recordedDay(result.recordedAt, result.recordedOn, zone);
         if (recorded < ended || (asOf && recorded > asOf)) fail('实际结算时间不能早于中断或晚于备份日期。');
         if (result.changes.some(item => Date.parse(item.at) > Date.parse(result.recordedAt))) fail('已结束轮次不能在实际结算后修改原规则历史。');
       } else result.legacyRecordedAtUnknown = true;
@@ -308,7 +317,7 @@
     const result = copy(raw);
     result.id = id(raw.id, '历史 ID');
     result.at = timestamp(raw.at, '历史时间');
-    if (asOf && businessDay(result.at) > asOf) fail('历史记录时间不能晚于备份日期。');
+    if (asOf && recordedDay(result.at, result.registeredOn, raw.legacyTimezone || raw.timezone) > asOf) fail('历史记录时间不能晚于备份日期。');
     result.type = text(raw.type, '历史类型', 80);
     if (raw.note !== undefined) result.note = text(raw.note, '历史内容', 20000, true);
     if (raw.day !== undefined) result.day = calendar(raw.day, '历史日期');
@@ -328,7 +337,7 @@
     if (asOf && ended > asOf) fail('结束标记不能来自未来。');
     if (raw.recordedAt !== undefined) {
       result.recordedAt = timestamp(raw.recordedAt, '实际结算时间');
-      const recorded = businessDay(result.recordedAt);
+      const recorded = recordedDay(result.recordedAt, result.recordedOn);
       if (recorded < ended || (asOf && recorded > asOf)) fail('结束标记的实际结算时间无效。');
     } else result.legacyRecordedAtUnknown = true;
     for (const key of ['missedSubmissionDate', 'triggeredByMissingDate']) if (raw[key] !== undefined) result[key] = calendar(raw[key], key);
@@ -343,7 +352,7 @@
     return false;
   }
   function archiveFact(value) {
-    return { id: value.id, endedAt: value.endedAt, reason: value.reason, type: value.type || 'legacy_ended', ...(value.recordedAt !== undefined ? { recordedAt: value.recordedAt } : {}), ...(value.missedSubmissionDate ? { missedSubmissionDate: value.missedSubmissionDate } : {}), ...(value.triggeredByMissingDate ? { triggeredByMissingDate: value.triggeredByMissingDate } : {}), ...(value.returnSourceId ? { sourceId: value.returnSourceId } : {}) };
+    return { id: value.id, endedAt: value.endedAt, reason: value.reason, type: value.type || 'legacy_ended', ...(value.recordedAt !== undefined ? { recordedAt: value.recordedAt, ...(value.recordedOn ? { recordedOn: value.recordedOn } : {}) } : {}), ...(value.missedSubmissionDate ? { missedSubmissionDate: value.missedSubmissionDate } : {}), ...(value.triggeredByMissingDate ? { triggeredByMissingDate: value.triggeredByMissingDate } : {}), ...(value.returnSourceId ? { sourceId: value.returnSourceId } : {}) };
   }
   function normalize(raw) {
     object(raw, '备份');
@@ -422,7 +431,7 @@
       if (source.lastMissedSettlement !== undefined) {
         const missed = object(source.lastMissedSettlement, '漏维护结算');
         result.maintenance.lastMissedSettlement = { ...copy(missed), recordedAt: timestamp(missed.recordedAt, '漏维护结算时间'), firstMissingDay: calendar(missed.firstMissingDay, '首次中断日期'), missedSubmissionDate: calendar(missed.missedSubmissionDate, '漏确认日期'), roundIds: array(missed.roundIds, '结束轮次', 10000).map(value => id(value)) };
-        if (businessDay(missed.recordedAt) > asOf || missed.firstMissingDay >= missed.missedSubmissionDate || missed.missedSubmissionDate > businessDay(missed.recordedAt) || result.maintenance.lastMissedSettlement.roundIds.some(value => !closed.has(value))) fail('漏维护结算信息不一致。');
+        if (recordedDay(missed.recordedAt, missed.recordedOn) > asOf || missed.firstMissingDay >= missed.missedSubmissionDate || missed.missedSubmissionDate > recordedDay(missed.recordedAt, missed.recordedOn) || result.maintenance.lastMissedSettlement.roundIds.some(value => !closed.has(value))) fail('漏维护结算信息不一致。');
       }
     }
     result.maintenance.activationDates = [...new Set([...result.maintenance.activationDates, ...activationEvidence(result)])].sort();
@@ -443,13 +452,7 @@
   function activationEvidence(state) {
     const knownNodes = [...state.nodes, ...state.archived];
     const defaultZone = state.maintenance.timezone || state.timezone || state.legacySource?.settings?.timezone || 'Asia/Shanghai';
-    function businessDay(value, zone) {
-      // Unzoned preview labels already express the local business date.
-      if (/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/.test(value)) return calendar(value.slice(0, 10), '点亮日期');
-      try { return calendar(dayAt(value, zone), '点亮日期'); }
-      catch (_) { fail('点亮记录的业务日期或时区无效。'); }
-    }
-    const evidence = knownNodes.map(item => businessDay(item.activatedAt, item.legacyTimezone || item.timezone || defaultZone));
+    const evidence = knownNodes.map(item => item.confirmations.find(record => record.activation)?.day || businessDay(item.activatedAt, item.legacyTimezone || item.timezone || defaultZone));
     for (const event of state.treeHistory.filter(item => item.type === 'activated')) {
       if (event.day !== undefined) evidence.push(calendar(event.day, '历史点亮日期'));
       else {
@@ -574,7 +577,7 @@
       let existing = result.find(item => item.day === record.day);
       if (!existing) { result.push(copy(record)); continue; }
       const current = copy(existing), incoming = copy(record);
-      const allowed = new Set(['at', 'activation', 'maintenanceAt', 'alsoRecordedAt']);
+      const allowed = new Set(['at', 'registeredOn', 'activation', 'maintenanceAt', 'maintenanceOn', 'alsoRecordedAt', 'alsoRecordedOn']);
       if (commonConflict(current, incoming, allowed)) fail('同一日期的维护确认内容相矛盾。');
       const activation = current.activation ? current : incoming.activation ? incoming : null;
       const times = [...new Set([current.at, incoming.at, current.maintenanceAt, incoming.maintenanceAt, ...(current.alsoRecordedAt || []), ...(incoming.alsoRecordedAt || [])].filter(Boolean))];
@@ -582,13 +585,30 @@
       result[result.indexOf(existing)] = replacement;
       // All later edits address the safe object-spread copy.
       existing = replacement;
+      // A morning instant can belong to either rule across an upgrade. Keep
+      // its original effective day when merging alternative confirmation times.
+      const dayByTime = new Map();
+      for (const item of [current, incoming]) {
+        for (const [at, on] of [[item.at, item.registeredOn], [item.maintenanceAt, item.maintenanceOn], ...Object.entries(item.alsoRecordedOn || {})]) {
+          if (!at || !on) continue;
+          if (dayByTime.has(at) && dayByTime.get(at) !== on) fail('同一维护时刻的登记业务日相矛盾。');
+          dayByTime.set(at, on);
+        }
+      }
       if (activation) {
         existing.activation = true; existing.at = activation.at;
-        const maintenance = times.filter(at => businessDay(at) === shiftDay(existing.day, 1));
+        const maintenance = times.filter(at => at !== activation.at && recordedDay(at, dayByTime.get(at)) === shiftDay(existing.day, 1));
         if (maintenance.length) existing.maintenanceAt = current.maintenanceAt || maintenance[0];
       }
       const extra = times.filter(at => at !== existing.at && at !== existing.maintenanceAt);
-      if (extra.length) existing.alsoRecordedAt = extra;
+      delete existing.registeredOn; delete existing.maintenanceOn; delete existing.alsoRecordedAt; delete existing.alsoRecordedOn;
+      if (dayByTime.has(existing.at)) existing.registeredOn = dayByTime.get(existing.at);
+      if (dayByTime.has(existing.maintenanceAt)) existing.maintenanceOn = dayByTime.get(existing.maintenanceAt);
+      if (extra.length) {
+        existing.alsoRecordedAt = extra;
+        const dated = extra.filter(at => dayByTime.has(at));
+        if (dated.length) existing.alsoRecordedOn = Object.fromEntries(dated.map(at => [at, dayByTime.get(at)]));
+      }
     }
     return result.sort((a, b) => a.day.localeCompare(b.day));
   }
@@ -602,7 +622,7 @@
     result.reflections = appendRecords(current.reflections || [], source.reflections || [], '复盘记录', item => item.id || stable({ at: item.at, note: item.note }));
     if (current.legacyMaintenanceUnknown || source.legacyMaintenanceUnknown) result.legacyMaintenanceUnknown = true;
     if (terminal) {
-      for (const key of ['archived', 'endedAt', 'recordedAt', 'reason', 'type', 'returnKind', 'returnSourceId', 'lastConfirmedDate', 'missedSubmissionDate', 'triggeredByMissingDate', 'elapsedCalendarDays']) if (terminal[key] !== undefined) result[key] = copy(terminal[key]);
+      for (const key of ['archived', 'endedAt', 'recordedAt', 'recordedOn', 'reason', 'type', 'returnKind', 'returnSourceId', 'lastConfirmedDate', 'missedSubmissionDate', 'triggeredByMissingDate', 'elapsedCalendarDays']) if (terminal[key] !== undefined) result[key] = copy(terminal[key]);
     }
     return result;
   }
@@ -633,7 +653,7 @@
       const result = { ...copy(other), ...copy(link) };
       if (link.archived && other.archived && endingConflicts(archiveFact(link), archiveFact(other))) fail('观察关联的结束事实相矛盾。');
       const terminal = link.archived ? link : other.archived ? other : null;
-      if (terminal) for (const key of ['archived', 'endedAt', 'recordedAt', 'reason', 'type']) if (terminal[key] !== undefined) result[key] = copy(terminal[key]);
+      if (terminal) for (const key of ['archived', 'endedAt', 'recordedAt', 'recordedOn', 'reason', 'type']) if (terminal[key] !== undefined) result[key] = copy(terminal[key]);
       return result;
     });
     return { ...copy(source), ...copy(current), links };

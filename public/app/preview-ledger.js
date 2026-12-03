@@ -27,7 +27,7 @@
   function nodeDay(node) {
     const activation = (node.confirmations || []).find(item => item && item.activation === true && item.day);
     if (activation) return calendar(activation.day);
-    return naturalDay(node.activatedAt, node.legacyTimezone || ZONE);
+    return naturalDay(node.activatedAt, node.legacyTimezone || node.timezone || ZONE);
   }
   function dateSet(node, cutoffDay) {
     const start = nodeDay(node);
@@ -61,19 +61,11 @@
     return state;
   }
   function observe(state, nowISO) {
-    const at = instant(nowISO), day = today(at), maintenance = state.maintenance;
-    let effective = day;
+    const at = instant(nowISO), maintenance = state.maintenance;
+    const effective = window.CvpClock.effectiveDay(at, maintenance.latestObservedDay);
     for (const key of ['latestObservedDay', 'lastSubmittedOn', 'armedOn']) {
       const stored = maintenance[key];
       if (!stored || effective >= stored) continue;
-      // One-time upgrade window: a record written before the noon rule can carry
-      // tomorrow's date while the wall clock is still today. Clamp to the stored
-      // day instead of reporting a reversed clock or archiving a round; at noon
-      // the two agree again and this branch stops firing.
-      if (key === 'latestObservedDay' && naturalDay(at) === stored && dayDifference(day, stored) === 1) {
-        effective = stored;
-        continue;
-      }
       fail('CLOCK_REVERSED', '当前日期早于已保存的记录，已暂停操作，不能通过倒调时钟补签或恢复旧轮次。');
     }
     if (maintenance.latestObservedAt && Date.parse(at) < Date.parse(instant(maintenance.latestObservedAt))) fail('CLOCK_REVERSED', '当前时间早于上次保存时间，已暂停操作；记录保持原样。');
@@ -110,7 +102,7 @@
   function closeInternal(state, ids, options) {
     if (!options || typeof options !== 'object') fail('INVALID_OPERATION', '缺少本轮结束信息。');
     if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id)) fail('INVALID_OPERATION', '请选择需要结束的轮次。');
-    const recordedAt = instant(options.recordedAt), recordedDay = today(recordedAt);
+    const recordedAt = instant(options.recordedAt), recordedDay = state.date;
     const requestedEnd = dayOf(options.endedAt || recordedDay);
     const type = options.type || 'violate';
     const sourceId = options.sourceId || null;
@@ -131,7 +123,7 @@
       const dates = dateSet(node, endedAt);
       const days = confirmedDays(node, endedAt);
       const snapshot = {
-        ...copy(node), archived: true, endedAt, recordedAt,
+        ...copy(node), archived: true, endedAt, recordedAt, recordedOn: recordedDay,
         reason: String(options.reason || '本轮结束'), type,
         returnKind: sourceId && node.id !== sourceId ? 'dependent' : 'direct',
         returnSourceId: sourceId, lastConfirmedDate: dates.at(-1) || '',
@@ -147,7 +139,7 @@
     state.archived.push(...snapshots);
     for (const node of snapshots) {
       state.closedRounds.push({
-        id: node.id, endedAt: node.endedAt, recordedAt: node.recordedAt,
+        id: node.id, endedAt: node.endedAt, recordedAt: node.recordedAt, recordedOn: recordedDay,
         reason: node.reason, type, ...(sourceId ? { sourceId } : {}),
         ...(node.missedSubmissionDate ? { missedSubmissionDate: node.missedSubmissionDate } : {}),
         ...(node.triggeredByMissingDate ? { triggeredByMissingDate: node.triggeredByMissingDate } : {}),
@@ -165,13 +157,13 @@
       const ended = byId.get(link.id);
       if (ended && !link.archived) {
         // Keep exactly the content/version captured by the observation.
-        link.archived = true; link.endedAt = ended.endedAt; link.recordedAt = recordedAt; link.reason = ended.reason;
+        link.archived = true; link.endedAt = ended.endedAt; link.recordedAt = recordedAt; link.recordedOn = recordedDay; link.reason = ended.reason;
       }
     }
     const source = affected.find(node => node.id === sourceId);
     state.treeHistory.push({
       id: nextId('closed-', type + '|' + snapshots.map(node => node.id).sort().join('|') + '|' + requestedEnd, state.treeHistory),
-      type, at: recordedAt, day: requestedEnd,
+      type, at: recordedAt, registeredOn: recordedDay, day: requestedEnd,
       ...(source ? { policyId: source.id, policyName: source.name } : {}),
       note: String(options.note || ''), affectedIds: [...removing], snapshots: copy(snapshots),
       ...(options.missedSubmissionDate ? { missedSubmissionDate: options.missedSubmissionDate } : {}),
@@ -209,14 +201,14 @@
       note: '首次未确认维护日期：' + firstMissingDay + '；漏确认日：' + missedSubmissionDate,
     });
     maintenance.lastMissedSettlement = {
-      recordedAt: at, firstMissingDay, missedSubmissionDate,
+      recordedAt: at, recordedOn: day, firstMissingDay, missedSubmissionDate,
       roundIds: state.closedRounds.filter(item => item.recordedAt === at && item.type === 'missed_maintenance').map(item => item.id),
     };
     return state;
   }
   function maintain(input, nowISO) {
     const previousIds = new Set((input.archived || []).map(node => node.id));
-    const state = settle(input, nowISO), day = today(nowISO), at = instant(nowISO);
+    const state = settle(input, nowISO), day = state.date, at = instant(nowISO);
     if (state.archived.some(node => !previousIds.has(node.id) && node.type === 'missed_maintenance')) return state;
     if (!state.nodes.length || state.maintenance.lastSubmittedOn === day) return state;
     const target = shiftDay(day, -1);
@@ -229,22 +221,22 @@
       node.confirmations ||= [];
       const existing = node.confirmations.find(item => item.day === target);
       if (existing) {
-        if (!existing.maintenanceAt && existing.activation) existing.maintenanceAt = at;
+        if (!existing.maintenanceAt && existing.activation) { existing.maintenanceAt = at; existing.maintenanceOn = day; }
         continue;
       }
       const dates = dateSet(node, target), last = dates.at(-1);
       if (last && shiftDay(last, 1) !== target) fail('CONFIRMATION_GAP', '这轮存在缺失的维护日期，不能跨过缺口补签。');
       if (!last && !node.legacyMaintenanceUnknown && nodeDay(node) !== target) fail('CONFIRMATION_GAP', '这轮缺少早期维护记录，不能补造过去的成功。');
-      node.confirmations.push({ day: target, at });
+      node.confirmations.push({ day: target, at, registeredOn: day });
     }
     state.maintenance.confirmedThrough = target;
     state.maintenance.lastSubmittedOn = day;
     recalculate(state, day);
     state.treeHistory.push({
       id: nextId('maintained-', day, state.treeHistory), type: 'maintained',
-      at, day: target, affectedIds: affected.map(node => node.id),
+      at, registeredOn: day, day: target, affectedIds: affected.map(node => node.id),
     });
     return state;
   }
-  window.PreviewLedger = Object.freeze({ dayOf, today, shiftDay, confirmedDays, settle, maintain, closeRounds });
+  window.PreviewLedger = Object.freeze({ dayOf, today, shiftDay, nodeDay, confirmedDays, settle, maintain, closeRounds });
 })();
