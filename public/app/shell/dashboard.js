@@ -4,6 +4,7 @@
   // Badges are inline so the Hub adds no files to public/. Unknown kits fall back
   // to a neutral mark instead of borrowing another kit's identity.
   const BADGES = {
+    weekly_bingo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/><path d="m5.5 18.5 13-13" stroke-width="2.2"/></svg>',
     policy_tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.3"/><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M12 7.4v3.1M6 15.7v-2.2a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v2.2"/></svg>',
     sacred_seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.6 4.6 10 12"/><path d="M6 12h11.6"/><path d="M8.4 12l-1.4 7"/><path d="M16.2 12l1.4 7"/><path d="M7.7 16h8.9"/></svg>',
   };

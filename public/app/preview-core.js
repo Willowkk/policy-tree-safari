@@ -190,8 +190,11 @@
   }
   function validateImport(data, options = {}) {
     const incoming = B.validate(data);
-    if (!boundary()) throw issue || new Error('请先读取本机记录。');
-    B.validate(mergeImport(lastState, incoming, clock(), options.emptyRestore ?? S.isPristine(lastState)));
+    // Import review must not change any key before all kits pass validation.
+    const current = store.peek();
+    if (!current.ok) throw current.error;
+    const local = current.state || createSeed();
+    B.validate(mergeImport(local, incoming, clock(), options.emptyRestore ?? S.isPristine(local)));
     return incoming;
   }
   function importData(data, options = {}) {
@@ -281,8 +284,8 @@
   const extraStyle = document.createElement('style'); extraStyle.textContent = '.core-related{border:0;padding:0;margin:15px 0}.core-related legend{color:var(--secondary);font-size:12px}.core-related label{display:inline-flex!important;align-items:center;gap:5px;margin-right:20px;font-size:13px}.core-related input{width:auto!important;margin:0!important}.core-history time{font-variant-numeric:tabular-nums}'; document.head.appendChild(extraStyle);
   const storage = { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key) };
   store = window.PreviewStore.create({ storage, key: R.storageKey, codec: window.CvpMasterEnvelope?.localCodec, decodeLegacy: window.PreviewMigration.decode, canWrite: () => writer.canWrite(), initial: createSeed, validate: state => B.validate(state), settle: (state,at)=>{const next=L.settle(state,at);return next.archived.some(item=>!state.archived.some(old=>old.id===item.id))?S.changed(next):next;}, now: clock });
-  function reloadSaved() {
-    refreshClock(); const result = !writer.canWrite() ? store.peek() : store.load();
+  function reloadSaved({ afterRollback = false } = {}) {
+    refreshClock(); const result = afterRollback ? store.peek({ afterRollback }) : !writer.canWrite() ? store.peek() : store.load();
     readableState = result.ok || !!result.state;
     if (result.state) applyState(result.state);
     else { const empty = { date: TODAY, nodes: [], archived: [], observations: [], seats: [], library: [], treeHistory: [], closedRounds: [], maintenance: { confirmedThrough: '', lastSubmittedOn: null, activationDates: [] } }; applyState(empty); }
@@ -309,6 +312,7 @@
     snapshot: snapshotState, beforeInteraction: boundary, addObservation, error: () => issue,
     getStatusSummary, writerStatus, subscribe, validateImport, importData, exportData,
     retryStorage: () => reloadSaved(),
+    reloadAfterRollback: () => retryReload({ afterRollback: true }),
   };
   function requestWriter() {
     if(writer.frozen()){showError(new Error(writer.frozenReason()));return;}

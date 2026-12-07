@@ -15,6 +15,18 @@ test('the page loads every runtime script once, from a path that exists', () => 
   }
 });
 
+test('Weekly Bingo runs after the shared clock and registers before the Hub; its stylesheet exists', () => {
+  const names = ['shared/clock.js', 'shared/weekly-bingo.js', 'preview-weekly-bingo.js', 'shell/kit-registry.js',
+    'shell/weekly-bingo-kit.js', 'shell/dashboard.js', 'shell/shell.js'];
+  let previous = -1;
+  for (const name of names) {
+    const index = scripts.indexOf('%BASE_URL%app/' + name);
+    assert.ok(index > previous, name); previous = index;
+  }
+  assert.equal(html.split('href="%BASE_URL%app/weekly-bingo.css"').length, 2);
+  assert.ok(existsSync(new URL('../public/app/weekly-bingo.css', import.meta.url)));
+});
+
 test('Policy Tree keeps three bottom entries now that settings live in the Hub', () => {
   const nav = html.slice(html.indexOf('<nav class="bottom-nav"'), html.indexOf('</nav>', html.indexOf('<nav class="bottom-nav"')));
   assert.equal((nav.match(/data-view="/g) || []).length, 2);

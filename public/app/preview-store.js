@@ -58,7 +58,8 @@
         issue = null; return { ok: true, state: clone(memory) };
       } catch (error) { issue = error; return { ok: false, state: memory ? clone(memory) : null, error }; }
     }
-    function peek() {
+    function peek({ afterRollback = false } = {}) {
+      if (afterRollback) { seen = false; memory = null; revision = 0; issue = null; }
       try { const stored = read(); if (stored) { memory = clone(stored.state); revision = stored.revision; } return { ok: true, state: memory ? clone(memory) : null }; }
       catch (error) { issue = error; return { ok: false, state: memory ? clone(memory) : null, error }; }
     }

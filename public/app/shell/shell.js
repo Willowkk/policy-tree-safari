@@ -101,10 +101,10 @@
     dashboard.clearImportReview();
   }
 
-  // Only Policy Tree reports a structured summary today; other kits simply
-  // validate until one of them has something worth showing before import.
   function describeReview(kit, review) {
-    if (kit.id !== 'policy_tree' || !review) return [];
+    if (!review) return [];
+    if (kit.id === 'weekly_bingo') return [`周盘 ${review.weeks} · 历史事件 ${review.events}`];
+    if (kit.id !== 'policy_tree') return [];
     return [
       `当前节点 ${review.nodes} · 过往轮次 ${review.archives} · 成长观察 ${review.observations}`,
       review.notice,
@@ -160,6 +160,10 @@
   // workspace exactly as it was instead of half restored.
   function confirmImport() {
     if (!pendingImport) return;
+    if (!window.CvpWriter.canWrite()) {
+      dashboard.showMessage('当前窗口只读，本次导入未保存。', { error: true });
+      return;
+    }
     const { entries, migrated } = pendingImport;
     const keys = entries.map(({ kit }) => kit.storageKey && kit.storageKey()).filter(Boolean);
     const written = [];
@@ -175,9 +179,11 @@
         ? '已将旧版单体备份迁移至 CVP Kits，并保存到本机。'
         : `${written.join('、')} 已合并并保存到本机。`);
     } catch (error) {
-      // A rollback restores the keys, so every kit's in-memory copy is stale.
-      window.PreviewCore?.retryStorage?.();
-      registry.get('sacred_seat')?.reload?.();
+      // Refresh synchronously from the restored bytes, without seeding or settling.
+      if (core.reloadAfterRollback) core.reloadAfterRollback();
+      else core.retryStorage?.();
+      for (const kit of registry.list()) kit.reload?.({ afterRollback: true });
+      renderStatus();
       dashboard.showMessage(error.message, { error: true });
     }
   }

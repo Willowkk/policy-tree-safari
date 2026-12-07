@@ -111,12 +111,14 @@
     version: 'v1',
     mount,
     unmount,
-    reload() {
-      if (!root) return;
-      const result = window.CvpWriter.canWrite() ? ensureStore().load() : ensureStore().peek();
+    reload({ afterRollback = false } = {}) {
+      if (!root && !afterRollback) return;
+      const session = ensureStore();
+      const result = afterRollback ? session.peek({ afterRollback }) :
+        window.CvpWriter.canWrite() ? session.load() : session.peek();
       if (!result.ok) return;
-      seats = result.state.seats;
-      window.PreviewSeats.replace(seats);
+      seats = result.state?.seats || [];
+      if (root) window.PreviewSeats.replace(seats);
     },
     storageKey: () => KEY,
     getStatusSummary() {

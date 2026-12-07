@@ -66,6 +66,11 @@
   --kit-ink: #7d562e;
 }
 
+.cvp-dashboard .cvpd-row[data-kit="weekly_bingo"] {
+  --kit-bg: #e5ebde;
+  --kit-ink: #3e5838;
+}
+
 .cvp-dashboard .cvpd-badge {
   display: grid;
   flex: none;

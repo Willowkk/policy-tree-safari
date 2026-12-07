@@ -15,10 +15,10 @@ const base = constant('BASE'), precache = constant('PRECACHE'), release = consta
 assert.ok(base.startsWith('/') && base.endsWith('/'), 'Canonical deployment base');
 const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
 const expected = [
-  'shared/text.js', 'shared/values.js', 'shared/ids.js', 'shared/clock.js', 'shared/seats.js',
+  'shared/text.js', 'shared/values.js', 'shared/ids.js', 'shared/clock.js', 'shared/seats.js', 'shared/weekly-bingo.js',
   'preview-ledger.js', 'production-runtime.js', 'preview-store.js', 'preview-seed.js', 'preview-backup.js',
-  'preview-seats.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'shell/writer.js', 'shell/commit.js', 'shell/migrate.js', 'preview-core.js',
-  'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/sacred-seat-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',
+  'preview-seats.js', 'preview-weekly-bingo.js', 'production-ui.js', 'production-migration.js', 'shell/master-envelope.js', 'shell/writer.js', 'shell/commit.js', 'shell/migrate.js', 'preview-core.js',
+  'shell/kit-registry.js', 'shell/policy-tree-kit.js', 'shell/sacred-seat-kit.js', 'shell/weekly-bingo-kit.js', 'shell/dashboard.js', 'shell/shell.js', 'production-pwa.js',
 ];
 const scriptPaths = scripts.map(source => new URL(source, 'https://policy-tree.test' + base).pathname);
 const logicalPaths = scriptPaths.map(path=>path.replace(/\.[a-f0-9]{12}\.js$/,'.js'));
@@ -39,15 +39,17 @@ for (const icon of manifest.icons) {
   assert.ok(icon.src.startsWith(base)); assert.ok(precache.includes(icon.src));
   await readFile(join(directory, icon.src.slice(base.length)));
 }
-let hasDashboardStyles = false;
+let hasDashboardStyles = false, hasWeeklyBingoStyles = false;
 for (const match of html.matchAll(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi)) {
   const url = new URL(match[1], 'https://policy-tree.test' + base);
   assert.equal(url.origin, 'https://policy-tree.test');
   assert.ok(url.pathname.startsWith(base), 'Link remains under deployment base');
   assert.ok(precache.includes(url.pathname), 'Link is precached: ' + url.pathname);
   if (/^app\/shell\/dashboard\.[a-f0-9]{12}\.css$/.test(url.pathname.slice(base.length))) hasDashboardStyles = true;
+  if (/^app\/weekly-bingo\.[a-f0-9]{12}\.css$/.test(url.pathname.slice(base.length))) hasWeeklyBingoStyles = true;
 }
 assert.ok(hasDashboardStyles, 'Dashboard stylesheet is fingerprinted and precached');
+assert.ok(hasWeeklyBingoStyles, 'Weekly Bingo stylesheet is fingerprinted and precached');
 const files = [];
 async function visit(dir) {
   for (const item of await readdir(dir, { withFileTypes: true })) {
