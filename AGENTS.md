@@ -101,6 +101,7 @@
 
 - **业务规则属用户所有**：未经明确授权，不得改 `Design.md §12`（国策树 RSIP）与神圣座位（CTDP）的核心规则，
   不得触碰用户真实数据，不得「顺手优化」判定逻辑。
+- **提案不是生效规则**：`docs/proposals/` 存放未落地或已归档的演进提案，仅作设计背景；只有正式合并进 `Design.md` 的条款才受业务规则锁定约束。
 - **iOS 不许说假话**：Standalone 下 `canShare` 不可用时，导出必须明确报错并引导改用 Safari，
   **严禁走必然静默失效的 `<a download>` 还回报「已下载」**。
 - 文件选择器保持 `accept="application/json,.json"`（MIME 在前，iOS 才不灰）。
