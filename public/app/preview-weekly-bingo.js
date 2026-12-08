@@ -12,10 +12,23 @@
   const button = (action, label, attrs = '') => `<button type="button" data-wb="${action}" ${attrs}>${label}</button>`;
   const input = (name, label, value, extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
   const card = (title, body) => `<section class="wb-card"><h2>${title}</h2>${body}</section>`;
-  const fields = item => input('title', '事项标题', item?.title, 'required') +
-    '<label>风味<select name="flavor">' + Object.entries(flavors).map(([id, name]) => `<option value="${id}" ${id === item?.flavor ? 'selected' : ''}>${name}</option>`).join('') + '</select></label>' +
-    input('firstStep', '5 分钟破冰步（选填）', item?.firstStep) + input('satisficingLine', '80 分满意线（选填）', item?.satisficingLine) +
-    input('seriesTag', '主线标签（选填）', item?.seriesTag, 'placeholder="例如 CS336、vLLM"');
+  // Guardrails stay folded until asked for: one title box, three capsules, one button.
+  const caps = [['firstStep', '+ 5 分钟破冰步'], ['satisficingLine', '+ 80 分够用线'], ['seriesTag', '+ 主线标签']];
+  const capNames = { firstStep: '5 分钟破冰步', satisficingLine: '80 分够用线', seriesTag: '主线标签' };
+  const has = value => typeof value === 'string' && !!value.trim();
+  const unfold = (name, value, hint, label) => `<div class="wb-extra" data-extra="${name}"${has(value) ? '' : ' hidden'}>` +
+    `<label><span class="screen-reader">${label}</span><input name="${name}" value="${esc(value)}" placeholder="${esc(hint)}" autocomplete="off"></label></div>`;
+  function fields(item) {
+    const [first, line] = hints[item?.flavor || 'chore'];
+    const value = { firstStep: item?.firstStep, satisficingLine: item?.satisficingLine, seriesTag: item?.seriesTag };
+    const hint = { firstStep: first, satisficingLine: line, seriesTag: '例如 CS336、vLLM' };
+    return `<label class="wb-title"><span class="screen-reader">事项标题</span><input name="title" value="${esc(item?.title)}" placeholder="这周想搞定什么？如买冬装、收拾卫生" required autocomplete="off"></label>` +
+      `<div class="wb-flavors" role="radiogroup" aria-label="风味">${Object.entries(flavors).map(([id, name]) =>
+        `<label><input type="radio" name="flavor" value="${id}"${(item?.flavor || 'chore') === id ? ' checked' : ''}><span>${name}</span></label>`).join('')}</div>` +
+      `<div class="wb-caps">${caps.map(([name, label]) =>
+        button('cap', label, `data-field="${name}" data-filled="${has(value[name])}" aria-expanded="${has(value[name])}"`)).join('')}</div>` +
+      caps.map(([name]) => unfold(name, value[name], hint[name], capNames[name])).join('');
+  }
   const disabled = value => value ? 'disabled' : '';
   const pct = value => value === null ? '—' : new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value);
 
@@ -67,7 +80,7 @@
       dialog.querySelector('h2').textContent = title;
       body.innerHTML = markup;
       errorBox.textContent = '';
-      const select = body.querySelector('[name="flavor"]');
+      const select = body.querySelector('[name="flavor"]:checked');
       if (select) updateHints(select);
       if (!dialog.open) dialog.showModal();
     }
@@ -76,6 +89,17 @@
       const [first, line] = hints[select.value];
       body.querySelector('[name="firstStep"]').placeholder = first;
       body.querySelector('[name="satisficingLine"]').placeholder = line;
+    }
+    // Capsules fold an optional field in place. The input stays in the form even
+    // while hidden, so an already-typed value survives a fold and still submits.
+    function fold(control, open) {
+      const box = body.querySelector(`[data-extra="${control.dataset.field}"]`);
+      if (!box) return;
+      control.setAttribute('aria-expanded', String(open));
+      box.hidden = !open;
+      const input = box.querySelector('input');
+      if (open) input.focus();
+      else control.dataset.filled = String(!!input.value.trim());
     }
     function write(fn) {
       try {
@@ -181,6 +205,7 @@
         case 'tab': tab = control.dataset.tab; render(); root.querySelector('h1').focus(); window.scrollTo(0,0); break;
         case 'slot': chooseCell(Number(control.dataset.slot)); break;
         case 'run': commands[Number(control.dataset.action)]?.(); break;
+        case 'cap': fold(control, control.getAttribute('aria-expanded') !== 'true'); break;
         case 'close': dialog.close(); break;
       }
     });
@@ -190,6 +215,22 @@
       (lastFocus && page.querySelector(lastFocus) || root.querySelector('h1')).focus({ preventScroll: true });
     });
     dialog.addEventListener('change', e => { if (e.target.name === 'flavor') updateHints(e.target); });
+    // Clearing an unfolded field folds it back, but only once the user leaves it —
+    // collapsing mid-keystroke would eat the retype.
+    dialog.addEventListener('focusout', e => {
+      const box = e.target?.closest?.('[data-extra]');
+      if (!box || String(e.target.value || '').trim()) return;
+      // Moving to the submit button must not reflow the form under the finger.
+      if (e.relatedTarget?.closest?.('footer')) return;
+      const cap = body.querySelector(`[data-wb="cap"][data-field="${box.dataset.extra}"]`);
+      if (cap) fold(cap, false);
+    });
+    dialog.addEventListener('input', e => {
+      const box = e.target?.closest?.('[data-extra]');
+      if (!box) return;
+      const cap = body.querySelector(`[data-wb="cap"][data-field="${box.dataset.extra}"]`);
+      if (cap) cap.dataset.filled = String(!!String(e.target.value || '').trim());
+    });
     dialog.addEventListener('submit', e => {
       e.preventDefault();
       const values = Object.fromEntries([...new FormData(e.target)].map(([key,value]) => [key,key === 'slot' ? Number(value) : value.trim() || null]));
