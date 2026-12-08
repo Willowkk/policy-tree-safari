@@ -13,7 +13,7 @@
 | 本地预览 | `npm run preview`（默认 4173，端口占用看终端） |
 | 推送 | `git push github main` |
 
-当前基线（2026-12-03）：**221/221 测试通过**，构建产出 **24 个脚本依赖 / 30 项离线资源**。
+当前基线（2026-12-08）：**277/277 测试通过**，构建产出 **27 个脚本依赖 / 34 项离线资源**。
 这些数字写进 README 与 Design，改动它们要同步改文档。
 
 ## 1. 仓库定位与 Git / 发布纪律
@@ -57,7 +57,7 @@
 | 路径 | 职责 |
 | --- | --- |
 | `public/app/shared/` | `text`（转义）、`values`（深拷贝）、`ids`、`clock`（北京时间换日）、`seats`（座位校验与合并） |
-| `public/app/shell/` | `kit-registry`、`master-envelope`（v4 信封与 `codecFor`）、`writer`（工作台锁）、`commit`（多键原子提交）、`migrate`（A1 迁移）、`dashboard`、`shell`、两个套件适配器 |
+| `public/app/shell/` | `kit-registry`、`master-envelope`（v4 信封与 `codecFor`）、`writer`（工作台锁）、`commit`（多键原子提交）、`migrate`（A1 迁移）、`dashboard`、`shell`、三个套件适配器 |
 | `public/app/preview-*.js` | Policy Tree 的业务内核（ledger / backup / store / seats / core）与通用 UI |
 | `config/` | 构建期配置与 Service Worker 模板 |
 | `scripts/verify-production-build.mjs` | 产物校验：脚本顺序、指纹、预缓存、manifest 图标 |
@@ -69,7 +69,8 @@
 - `kitId` 必须匹配 `^[a-z][a-z0-9_]*$`（下划线，不是连字符）；路由由 `_`→`-` 自动映射，
   例如 `sacred_seat` → `#/kit/sacred-seat`。
 - **`kitId` 就是备份载荷键，发布后不可改名**，否则用户历史备份解析失败。
-- 当前两个套件：`policy_tree`（底栏 3 项：`[← HUB]` / 今日 / My Tree）、`sacred_seat`（底栏 1 项：`[← HUB]`）。
+- 当前三个套件：`policy_tree`（底栏 3 项：`[← HUB]` / 今日 / My Tree）、`sacred_seat`（底栏 1 项：`[← HUB]`）、
+  `weekly_bingo`（底栏 4 项：`[← HUB]` / 本周棋盘 / 念叨池 / 统计墙）。
 - **界面纪律**：Hub 是全宽紧凑导航列表，不是大图标网格；导出 JSON / 导入备份 / 检查更新
   只在 Hub 的「数据与更新」区，**单套件不得再私设设置页**。
 - `statusLines()` / `statusLabel()` 只读、不得触发写入，且必须经 `shell.js` 的 `kitSummary()` 隔离：
@@ -143,7 +144,7 @@ POLICY_TREE_BASE=/policy-tree-safari/ npx vite preview --host 127.0.0.1 --port 4
 | 任务 | 主落点 | 同时要动 |
 | --- | --- | --- |
 | 改 Hub 的某行文案/指标 | 该套件的 `statusLines()` | `tests/cvp-*-kit.test.mjs` |
-| 加第三个套件 | `shell/kit-registry.js` 契约 + 新 adapter 文件 | `index.html` 脚本顺序、`verify-production-build.mjs` 期望列表、`master-envelope.codecFor` 规格 |
+| 再加一个套件（现有 `policy_tree` / `sacred_seat` / `weekly_bingo`） | `shell/kit-registry.js` 契约 + 新 adapter 文件，参照 `weekly_bingo` 的落地方式（`shared/` 纯核心 + `preview-*.js` 视图 + `shell/*-kit.js` 适配） | `index.html` 脚本顺序、`verify-production-build.mjs` 期望列表、`master-envelope.codecFor` 规格、`docs/proposals/` 立项 |
 | 改座位校验/合并规则 | `shared/seats.js` | 它的三处消费者（adapter、migrate、导入）与单测 |
 | 改国策备份解析/合并 | `preview-backup.js` | `tests/growth-backup.test.mjs`、旧夹具兼容 |
 | 改存储格式或新增键 | `master-envelope.js` 的 `codecFor` | 迁移路径、`CvpCommit` 双键回滚测试 |
